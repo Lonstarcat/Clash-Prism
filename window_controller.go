@@ -1,15 +1,16 @@
 package main
 
 import (
+	"log"
 	"os"
 	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/clash-prism/clash-prism/internal/collector"
-	"github.com/clash-prism/clash-prism/internal/config"
-	"github.com/clash-prism/clash-prism/internal/winmgr"
+	"github.com/Lonstarcat/Clash-Prism/internal/collector"
+	"github.com/Lonstarcat/Clash-Prism/internal/config"
+	"github.com/Lonstarcat/Clash-Prism/internal/winmgr"
 	"github.com/egoist/mygo"
 )
 
@@ -23,6 +24,7 @@ type WindowController struct {
 	monitorWin       *mygo.Window
 	dashboardWin     *mygo.Window
 	settingsWin      *mygo.Window
+	snapTimer        *time.Timer
 	programmaticMove atomic.Bool
 	monitorVisible   atomic.Bool
 	dashboardVisible atomic.Bool
@@ -56,14 +58,32 @@ func (wc *WindowController) InitSystemListeners() {
 	offLocale := mygo.App.OnLocaleChanged(func(_ string) {
 		wc.notifySync(wc.cfgStore.Get())
 	})
+	var offShortcut func()
+	if err := mygo.GlobalShortcut.Register(config.DefaultClickThroughShortcut, func() {
+		wc.ToggleClickThrough()
+	}); err != nil {
+		log.Printf("global shortcut (%s) registration skipped: %v", config.DefaultClickThroughShortcut, err)
+	} else {
+		offShortcut = func() {
+			mygo.GlobalShortcut.Unregister(config.DefaultClickThroughShortcut)
+		}
+	}
 	wc.mu.Lock()
-	wc.cleanups = append(wc.cleanups, offDisplays, offTheme, offLocale)
+	wc.cleanups = append(wc.cleanups, offDisplays, offTheme, offLocale, offShortcut)
 	wc.mu.Unlock()
+}
+
+func (wc *WindowController) cancelSnapTimerLocked() {
+	if wc.snapTimer != nil {
+		wc.snapTimer.Stop()
+		wc.snapTimer = nil
+	}
 }
 
 func (wc *WindowController) Cleanup() {
 	wc.quitting.Store(true)
 	wc.mu.Lock()
+	wc.cancelSnapTimerLocked()
 	cleanups := wc.cleanups
 	wc.cleanups = nil
 	wc.mu.Unlock()
@@ -191,9 +211,14 @@ func (wc *WindowController) ensureMonitorWindowLocked() *mygo.Window {
 		DisableMinimize: true,
 		DisableMaximize: true,
 		DisableFullScreen: true,
-		SkipTaskbar:     true,
-		Opacity:         cfg.Monitor.Opacity,
+		SkipTaskbar:       true,
+		IgnoreMouseEvents: cfg.Monitor.ClickThrough,
+		Opacity:           cfg.Monitor.Opacity,
 	})
+
+	if cfg.Monitor.ClickThrough {
+		win.SetIgnoreMouseEvents(true)
+	}
 
 	if runtime.GOOS == "darwin" {
 		// Allow floating across macOS Spaces when AlwaysOnTop is enabled
@@ -253,6 +278,9 @@ func (wc *WindowController) ensureMonitorWindowLocked() *mygo.Window {
 			c.Monitor.Position = &config.WindowPos{X: px, Y: py}
 			c.Monitor.DisplayID = disp.ID
 		})
+		if curCfg.Monitor.SnapToEdges {
+			wc.scheduleEdgeSnap(win)
+		}
 	})
 
 	// Save initial computed position if none existed
@@ -272,7 +300,7 @@ func (wc *WindowController) ShowMonitor(activate bool) {
 	win := wc.ensureMonitorWindowLocked()
 	wc.mu.Unlock()
 
-	if activate {
+	if activate && !wc.cfgStore.Get().Monitor.ClickThrough {
 		win.Show()
 	} else {
 		win.ShowInactive()
@@ -288,6 +316,7 @@ func (wc *WindowController) ShowMonitor(activate bool) {
 
 func (wc *WindowController) HideMonitor() {
 	wc.mu.Lock()
+	wc.cancelSnapTimerLocked()
 	win := wc.monitorWin
 	wc.mu.Unlock()
 
@@ -307,6 +336,9 @@ func (wc *WindowController) SetLocked(locked bool) config.AppConfig {
 	})
 
 	wc.mu.Lock()
+	if locked {
+		wc.cancelSnapTimerLocked()
+	}
 	win := wc.monitorWin
 	wc.mu.Unlock()
 
@@ -346,6 +378,92 @@ func (wc *WindowController) SetAlwaysOnTop(top bool) config.AppConfig {
 	return updated
 }
 
+func (wc *WindowController) SetClickThrough(enabled bool) config.AppConfig {
+	updated, _ := wc.cfgStore.Update(func(c *config.AppConfig) {
+		c.Monitor.ClickThrough = enabled
+	})
+
+	wc.mu.Lock()
+	win := wc.monitorWin
+	wc.mu.Unlock()
+
+	if win != nil && !win.IsDestroyed() {
+		win.SetIgnoreMouseEvents(enabled)
+	}
+
+	wc.notifySync(updated)
+	return updated
+}
+
+func (wc *WindowController) ToggleClickThrough() config.AppConfig {
+	cur := wc.cfgStore.Get().Monitor.ClickThrough
+	return wc.SetClickThrough(!cur)
+}
+
+func (wc *WindowController) SetSnapToEdges(enabled bool, threshold int) config.AppConfig {
+	updated, _ := wc.cfgStore.Update(func(c *config.AppConfig) {
+		c.Monitor.SnapToEdges = enabled
+		if threshold > 0 {
+			c.Monitor.SnapThreshold = threshold
+		}
+	})
+
+	wc.mu.Lock()
+	if !enabled {
+		wc.cancelSnapTimerLocked()
+	}
+	win := wc.monitorWin
+	wc.mu.Unlock()
+
+	if enabled && !updated.Monitor.Locked && win != nil && !win.IsDestroyed() && wc.monitorVisible.Load() {
+		wc.performEdgeSnap(win)
+	}
+
+	wc.notifySync(updated)
+	return updated
+}
+
+func (wc *WindowController) scheduleEdgeSnap(win *mygo.Window) {
+	wc.mu.Lock()
+	wc.cancelSnapTimerLocked()
+	wc.snapTimer = time.AfterFunc(160*time.Millisecond, func() {
+		wc.performEdgeSnap(win)
+	})
+	wc.mu.Unlock()
+}
+
+func (wc *WindowController) performEdgeSnap(win *mygo.Window) {
+	if wc.quitting.Load() || wc.programmaticMove.Load() || win == nil || win.IsDestroyed() {
+		return
+	}
+	cfg := wc.cfgStore.Get()
+	if cfg.Monitor.Locked || !cfg.Monitor.SnapToEdges {
+		return
+	}
+
+	px, py := win.Position()
+	w, h := win.Size()
+	if w <= 0 || h <= 0 {
+		w, h = winmgr.ScaledDimensions(cfg.Monitor.Mode, cfg.Monitor.Scale)
+	}
+	displays := wc.currentDisplays()
+	sx, sy, dispID, snapped := winmgr.SnapToDisplays(px, py, w, h, displays, cfg.Monitor.SnapThreshold)
+	if !snapped {
+		return
+	}
+
+	wc.programmaticMove.Store(true)
+	win.SetPosition(sx, sy)
+	time.AfterFunc(120*time.Millisecond, func() {
+		wc.programmaticMove.Store(false)
+	})
+
+	wc.cfgStore.UpdateDebounced(200*time.Millisecond, func(c *config.AppConfig) {
+		c.Monitor.Position = &config.WindowPos{X: sx, Y: sy}
+		c.Monitor.DisplayID = dispID
+	})
+}
+
 func (wc *WindowController) SetMode(mode config.MonitorMode) config.AppConfig {
 	prev := wc.cfgStore.Get()
 	updated, _ := wc.cfgStore.Update(func(c *config.AppConfig) {
@@ -383,6 +501,7 @@ func (wc *WindowController) SetScale(scale float64) config.AppConfig {
 
 func (wc *WindowController) applyMonitorGeometry(prevMode config.MonitorMode, cfg config.AppConfig) {
 	wc.mu.Lock()
+	wc.cancelSnapTimerLocked()
 	win := wc.monitorWin
 	wc.mu.Unlock()
 	if win == nil || win.IsDestroyed() {
@@ -422,6 +541,7 @@ func (wc *WindowController) ResetMonitorPosition() config.AppConfig {
 	x, y := winmgr.DefaultTopRightPosition(wa, w, h)
 
 	wc.mu.Lock()
+	wc.cancelSnapTimerLocked()
 	win := wc.monitorWin
 	wc.mu.Unlock()
 
@@ -514,6 +634,16 @@ func (wc *WindowController) OpenDashboard() {
 }
 
 func (wc *WindowController) OpenSettings() {
+	wc.OpenSettingsTab("")
+}
+
+func (wc *WindowController) OpenSettingsTab(tab string) {
+	switch tab {
+	case "appearance", "behavior", "data", "about":
+	default:
+		tab = ""
+	}
+
 	wc.mu.Lock()
 	if wc.settingsWin != nil && !wc.settingsWin.IsDestroyed() {
 		win := wc.settingsWin
@@ -522,14 +652,21 @@ func (wc *WindowController) OpenSettings() {
 		win.Focus()
 		wc.settingsVisible.Store(true)
 		wc.broadcastSettingsVisibility(true)
+		if tab != "" {
+			_ = SettingsTabEvent.Emit(win, SettingsTabPayload{Tab: tab})
+		}
 		_ = MonitorTickEvent.Emit(win, wc.collector.Snapshot())
 		return
 	}
 
 	cfg := wc.cfgStore.Get()
+	url := "/?view=settings"
+	if tab != "" {
+		url += "&tab=" + tab
+	}
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:           localizedSettingsTitle(cfg.General.Language),
-		URL:             "/?view=settings",
+		URL:             url,
 		Width:           540,
 		Height:          660,
 		MinWidth:        460,

@@ -3,7 +3,7 @@ package winmgr
 import (
 	"math"
 
-	"github.com/clash-prism/clash-prism/internal/config"
+	"github.com/Lonstarcat/Clash-Prism/internal/config"
 )
 
 type Rect struct {
@@ -21,7 +21,10 @@ type DisplayInfo struct {
 	Primary     bool
 }
 
-const DefaultEdgeMargin = 20
+const (
+	DefaultEdgeMargin    = 20
+	DefaultSnapThreshold = config.DefaultSnapThreshold
+)
 
 // BaseDimensions returns logical DIP dimensions for each monitor mode.
 // Minimal Bar is intentionally compact (~448x40) to avoid excessive blank space.
@@ -162,6 +165,84 @@ func AnchoredResizePosition(curX, curY, curW, curH, newW, newH int, displays []D
 	}
 	newX, newY = ClampToRect(newX, newY, newW, newH, target.WorkArea)
 	return newX, newY, target.ID
+}
+
+// SnapToRectEdges magnetically snaps a window rectangle to the edges of area
+// whenever either axis lies within threshold DIPs of a work-area boundary.
+func SnapToRectEdges(x, y, width, height int, area Rect, threshold int) (int, int, bool) {
+	if threshold <= 0 || area.Width <= 0 || area.Height <= 0 {
+		return x, y, false
+	}
+
+	nx, ny := x, y
+
+	left := area.X
+	right := area.X + area.Width - width
+	if right < left {
+		right = left
+	}
+	distLeft := absInt(x - left)
+	distRight := absInt(x - right)
+	if distLeft <= threshold || distRight <= threshold {
+		if distLeft <= distRight {
+			nx = left
+		} else {
+			nx = right
+		}
+	}
+
+	top := area.Y
+	bottom := area.Y + area.Height - height
+	if bottom < top {
+		bottom = top
+	}
+	distTop := absInt(y - top)
+	distBottom := absInt(y - bottom)
+	if distTop <= threshold || distBottom <= threshold {
+		if distTop <= distBottom {
+			ny = top
+		} else {
+			ny = bottom
+		}
+	}
+
+	return nx, ny, nx != x || ny != y
+}
+
+// SnapToDisplays snaps a window to the work-area edges of the display containing
+// its center point (falling back to the primary display).
+func SnapToDisplays(x, y, width, height int, displays []DisplayInfo, threshold int) (int, int, int64, bool) {
+	if len(displays) == 0 {
+		return x, y, 0, false
+	}
+	target := displays[0]
+	cx := x + width/2
+	cy := y + height/2
+	found := false
+	for _, d := range displays {
+		if pointInRect(cx, cy, d.WorkArea) || pointInRect(cx, cy, d.Bounds) {
+			target = d
+			found = true
+			break
+		}
+	}
+	if !found {
+		for _, d := range displays {
+			if d.Primary {
+				target = d
+				break
+			}
+		}
+	}
+	nx, ny, snapped := SnapToRectEdges(x, y, width, height, target.WorkArea, threshold)
+	return nx, ny, target.ID, snapped
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 func pointInRect(x, y int, r Rect) bool {

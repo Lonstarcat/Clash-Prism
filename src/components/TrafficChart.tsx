@@ -1,5 +1,7 @@
-import { useMemo } from "preact/hooks";
+import { useMemo, useRef } from "preact/hooks";
 import type { TrafficPoint } from "../mygo";
+import { formatSpeed } from "../utils/format";
+import { createChartScaleState, stepChartScale, type ChartScaleState } from "../utils/chartScale";
 
 interface TrafficChartProps {
   history: TrafficPoint[];
@@ -11,7 +13,8 @@ interface TrafficChartProps {
 
 /**
  * Lightweight zero-dependency dual-curve SVG traffic chart (download + upload).
- * Adaptive Y-axis, low-opacity area fill, subtle dashed gridlines, handles zero traffic & disconnect gaps.
+ * Stabilized Y-axis (instant spike expansion + delayed smooth decay) with an
+ * explicit ceiling badge so users can distinguish speed changes from scale changes.
  */
 export function TrafficChart({
   history,
@@ -25,6 +28,9 @@ export function TrafficChart({
   const padBottom = 4;
   const plotH = height - padTop - padBottom;
 
+  const scaleRef = useRef<ChartScaleState>(createChartScaleState(0));
+  const lastSampleKeyRef = useRef<string>("");
+
   const geometry = useMemo(() => {
     const slots = Math.max(10, windowSeconds || 60);
     const pts: TrafficPoint[] = [];
@@ -37,18 +43,24 @@ export function TrafficChart({
       pts.push(p);
     }
 
-    let maxVal = 1024 * 64; // 64 KB/s minimum ceiling so idle noise stays calm
+    let windowPeak = 0;
     for (const p of pts) {
       if (p.valid) {
-        if (p.down > maxVal) maxVal = p.down;
-        if (p.up > maxVal) maxVal = p.up;
+        if (p.down > windowPeak) windowPeak = p.down;
+        if (p.up > windowPeak) windowPeak = p.up;
       }
     }
-    // Add 15% headroom
-    maxVal = maxVal * 1.15;
+
+    const lastPt = tail[tail.length - 1];
+    const sampleKey = `${slots}:${tail.length}:${lastPt?.ts ?? 0}:${lastPt?.down ?? 0}:${lastPt?.up ?? 0}`;
+    if (sampleKey !== lastSampleKeyRef.current) {
+      lastSampleKeyRef.current = sampleKey;
+      scaleRef.current = stepChartScale(scaleRef.current, windowPeak);
+    }
+    const ceiling = scaleRef.current.ceiling;
 
     const xOf = (idx: number) => (idx / (pts.length - 1)) * width;
-    const yOf = (val: number) => padTop + plotH - Math.min(1, Math.max(0, val / maxVal)) * plotH;
+    const yOf = (val: number) => padTop + plotH - Math.min(1, Math.max(0, val / ceiling)) * plotH;
 
     const buildPaths = (pick: (p: TrafficPoint) => number) => {
       const lineParts: string[] = [];
@@ -90,7 +102,12 @@ export function TrafficChart({
     const up = buildPaths((p) => p.up);
     const hasValid = pts.some((p) => p.valid);
 
-    return { down, up, hasValid };
+    return {
+      down,
+      up,
+      hasValid,
+      ceilingLabel: formatSpeed(ceiling).full,
+    };
   }, [history, windowSeconds, plotH]);
 
   if (paused) {
@@ -99,6 +116,9 @@ export function TrafficChart({
 
   return (
     <div class="cp-chart-wrap">
+      <span class="cp-chart-ceiling tabular-nums" aria-hidden="true">
+        {geometry.ceilingLabel}
+      </span>
       <svg
         class="cp-chart-svg"
         viewBox={`0 0 ${width} ${height}`}

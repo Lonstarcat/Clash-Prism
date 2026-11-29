@@ -61,7 +61,7 @@ export function FullMonitor({
   const latCls = latencyTone(proxy.latencyMs, proxy.latencyAvailable);
 
   const subSubtitleParts: string[] = [];
-  if (sub.available && sub.name) subSubtitleParts.push(sub.name);
+  if (groupLabel !== "—") subSubtitleParts.push(groupLabel);
   if (proxy.groupType) subSubtitleParts.push(formatGroupTypeLabel(proxy.groupType, dict));
   if (proxy.isDynamic) subSubtitleParts.push(dict.dynamicRouting);
   const proxySubLine = subSubtitleParts.join(" · ") || snapshot.coreVersion || "Mihomo";
@@ -74,6 +74,25 @@ export function FullMonitor({
   const showRemaining = Boolean(fields.showRemainingQuota);
   const remPercent = sub.usagePercent >= 0 ? Math.max(0, Math.round((100 - sub.usagePercent) * 10) / 10) : -1;
   const barPercent = showRemaining ? remPercent : sub.usagePercent;
+
+  // Single authoritative subscription quota summary (zero duplicate display)
+  let quotaSummary = "—";
+  if (sub.available) {
+    if (sub.isUnlimited) {
+      quotaSummary = dict.subUnlimited;
+    } else if (!sub.hasQuota) {
+      quotaSummary = dict.subNoQuota;
+    } else if (showRemaining) {
+      const remStr = sub.remaining >= 0 ? formatBytes(sub.remaining) : "—";
+      const pctStr = remPercent >= 0 ? ` · ${remPercent.toFixed(1)}%` : "";
+      quotaSummary = `${dict.subRemainingShort} ${remStr}${pctStr}`;
+    } else if (sub.total > 0) {
+      const pctStr = sub.usagePercent >= 0 ? ` · ${sub.usagePercent.toFixed(1)}%` : "";
+      quotaSummary = `${formatQuotaPair(sub.used, sub.total)}${pctStr}`;
+    } else {
+      quotaSummary = formatBytes(sub.used);
+    }
+  }
 
   return (
     <>
@@ -98,15 +117,14 @@ export function FullMonitor({
       </div>
 
       <div class="cp-full-body">
-        {/* Section 2: Current Proxy */}
-        <div class="cp-card">
-          <div class="cp-card-eyebrow">
-            <span>{dict.currentProxyCaps} · {groupLabel}</span>
-            <span class={`cp-dot cp-dot--${snapshot.status}`} title={snapshot.errorMessage || snapshot.status} />
-          </div>
+        {/* Section 1: Compact Borderless Proxy Strip */}
+        <div class="cp-full-proxy">
           <div class="cp-proxy-main">
-            <span class="cp-proxy-name" title={proxy.chain?.join(" → ") || nodeName}>
-              {nodeName}
+            <span class="cp-full-proxy-left">
+              <span class={`cp-dot cp-dot--${snapshot.status}`} title={snapshot.errorMessage || snapshot.status} />
+              <span class="cp-proxy-name" title={proxy.chain?.join(" → ") || nodeName}>
+                {nodeName}
+              </span>
             </span>
             {fields.showLatency && (
               <span class={`cp-proxy-lat tabular-nums cp-lat--${latCls}`}>
@@ -119,7 +137,7 @@ export function FullMonitor({
           </div>
         </div>
 
-        {/* Section 3: Real-time Speeds + Dual-Curve Chart */}
+        {/* Section 2: Hero Traffic Stage (Speeds + Curve + Axis with subtle top highlight & reserved height) */}
         <div class="cp-full-traffic">
           <div class="cp-full-speeds">
             <div class="cp-full-speed-col">
@@ -148,7 +166,7 @@ export function FullMonitor({
             history={snapshot.history}
             windowSeconds={historySec}
             paused={!windowVisible}
-            height={66}
+            height={76}
             ariaLabel={dict.chartAriaLabel}
           />
           <div class="cp-chart-axis tabular-nums">
@@ -157,88 +175,49 @@ export function FullMonitor({
           </div>
         </div>
 
-        {/* Section 4: 2x2 Runtime Stats Grid */}
+        {/* Section 3: Compact 2-Row Secondary Metrics (no heavy card boxes) */}
         {(fields.showConnections || fields.showMemory || fields.showTotals) && (
-          <div class="cp-stats-2x2">
+          <div class="cp-full-metrics">
             {fields.showConnections && (
-              <div class="cp-stat-tile">
-                <span class="cp-stat-label">{dict.activeConnections}</span>
-                <span class="cp-stat-val tabular-nums">{snapshot.activeConnections}</span>
+              <div class="cp-metric-pair">
+                <span class="cp-metric-label">{dict.activeConnections}</span>
+                <span class="cp-metric-val tabular-nums">{snapshot.activeConnections}</span>
               </div>
             )}
             {fields.showMemory && (
-              <div class="cp-stat-tile">
-                <span class="cp-stat-label">{dict.coreMemory}</span>
-                <span class="cp-stat-val tabular-nums">
+              <div class="cp-metric-pair">
+                <span class="cp-metric-label">{dict.coreMemory}</span>
+                <span class="cp-metric-val tabular-nums">
                   {snapshot.memoryBytes > 0 ? formatBytes(snapshot.memoryBytes) : "—"}
                 </span>
               </div>
             )}
             {fields.showTotals && (
               <>
-                <div class="cp-stat-tile" title={dict.scopeCore}>
-                  <span class="cp-stat-label">
-                    <span>{dict.sessionDownload}</span>
-                    <span class="cp-stat-scope">{dict.scopeCore}</span>
-                  </span>
-                  <span class="cp-stat-val tabular-nums">{formatBytes(snapshot.sessionDownload)}</span>
+                <div class="cp-metric-pair" title={dict.scopeCore}>
+                  <span class="cp-metric-label">{dict.sessionDownload}</span>
+                  <span class="cp-metric-val tabular-nums">{formatBytes(snapshot.sessionDownload)}</span>
                 </div>
-                <div class="cp-stat-tile" title={dict.scopeCore}>
-                  <span class="cp-stat-label">
-                    <span>{dict.sessionUpload}</span>
-                    <span class="cp-stat-scope">{dict.scopeCore}</span>
-                  </span>
-                  <span class="cp-stat-val tabular-nums">{formatBytes(snapshot.sessionUpload)}</span>
+                <div class="cp-metric-pair" title={dict.scopeCore}>
+                  <span class="cp-metric-label">{dict.sessionUpload}</span>
+                  <span class="cp-metric-val tabular-nums">{formatBytes(snapshot.sessionUpload)}</span>
                 </div>
               </>
             )}
           </div>
         )}
 
-        {/* Section 5: Subscription Card */}
+        {/* Section 4: Deduplicated Borderless Subscription Strip */}
         {fields.showSubscription && (
-          <div class="cp-sub-card">
+          <div class="cp-full-sub">
             <div class="cp-sub-head">
               <span class="cp-kv-label" title={sub.name || dict.subscription}>
-                {sub.available
-                  ? `${showRemaining ? dict.subRemaining : dict.subUsedTitle} · ${sub.name}`
-                  : dict.subUnknown}
+                {sub.available ? sub.name || dict.subscription : dict.subUnknown}
               </span>
-              <span class="cp-sub-rem tabular-nums">
-                {!sub.available
-                  ? "—"
-                  : sub.isUnlimited
-                  ? dict.subUnlimited
-                  : showRemaining
-                  ? sub.remaining >= 0
-                    ? formatBytes(sub.remaining)
-                    : "—"
-                  : sub.hasQuota && sub.total > 0
-                  ? formatQuotaPair(sub.used, sub.total)
-                  : sub.hasQuota
-                  ? formatBytes(sub.used)
-                  : "—"}
-              </span>
+              <span class="cp-sub-rem tabular-nums">{quotaSummary}</span>
             </div>
 
             <SubscriptionProgress percent={barPercent} overQuota={!showRemaining && sub.overQuota} height={5} />
-
-            <div class="cp-sub-meta tabular-nums">
-              <span>
-                {sub.hasQuota && sub.total > 0
-                  ? `${dict.subUsed} ${formatQuotaPair(sub.used, sub.total)}`
-                  : sub.hasQuota
-                  ? `${dict.subUsed} ${formatBytes(sub.used)}`
-                  : dict.subNoQuota}
-              </span>
-              <span>
-                {barPercent >= 0
-                  ? showRemaining
-                    ? `${dict.subRemainingShort} ${remPercent.toFixed(1)}%`
-                    : `${sub.usagePercent.toFixed(1)}%`
-                  : "—"}
-              </span>
-            </div>
 
             {fields.showExpiry && (
               <div class="cp-sub-meta tabular-nums">
@@ -257,7 +236,7 @@ export function FullMonitor({
           </div>
         )}
 
-        {/* Section 6: Runtime Status Footer */}
+        {/* Section 5: Runtime Status Footer */}
         {fields.showRuntimeBadges && (
           <div class="cp-full-footer">
             <span

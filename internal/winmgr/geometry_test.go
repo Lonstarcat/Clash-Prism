@@ -3,7 +3,7 @@ package winmgr
 import (
 	"testing"
 
-	"github.com/clash-prism/clash-prism/internal/config"
+	"github.com/Lonstarcat/Clash-Prism/internal/config"
 )
 
 func TestBaseAndScaledDimensions(t *testing.T) {
@@ -87,5 +87,45 @@ func TestAnchoredModeSwitchPreservesRightEdgeAndBounds(t *testing.T) {
 	_, fy, _ := AnchoredResizePosition(1100, 650, 320, 272, 356, 524, []DisplayInfo{primary})
 	if fy+524 > primary.WorkArea.Y+primary.WorkArea.Height {
 		t.Fatalf("expected clamped Y for full monitor, got fy=%d", fy)
+	}
+}
+
+func TestSnapToDisplayEdges(t *testing.T) {
+	primary := DisplayInfo{
+		ID:       1,
+		Bounds:   Rect{X: 0, Y: 0, Width: 1440, Height: 900},
+		WorkArea: Rect{X: 0, Y: 25, Width: 1440, Height: 835},
+		Primary:  true,
+	}
+	secondary := DisplayInfo{
+		ID:       2,
+		Bounds:   Rect{X: 1440, Y: 0, Width: 1920, Height: 1080},
+		WorkArea: Rect{X: 1440, Y: 0, Width: 1920, Height: 1040},
+		Primary:  false,
+	}
+	displays := []DisplayInfo{primary, secondary}
+
+	// Top-right corner within 18px threshold snaps both X and Y flush to WorkArea
+	sx, sy, id, snapped := SnapToDisplays(1440-320-12, 25+15, 320, 272, displays, 18)
+	if !snapped || id != 1 || sx != 1440-320 || sy != 25 {
+		t.Fatalf("expected top-right snap (1120,25) id=1, got (%d,%d) id=%d snapped=%v", sx, sy, id, snapped)
+	}
+
+	// Bottom-left edge on secondary monitor
+	sx, sy, id, snapped = SnapToDisplays(1440+10, 1040-272-14, 320, 272, displays, 18)
+	if !snapped || id != 2 || sx != 1440 || sy != 1040-272 {
+		t.Fatalf("expected secondary bottom-left snap (1440,768) id=2, got (%d,%d) id=%d snapped=%v", sx, sy, id, snapped)
+	}
+
+	// Center of screen well outside threshold -> no snap
+	sx, sy, _, snapped = SnapToDisplays(500, 300, 320, 272, displays, 18)
+	if snapped || sx != 500 || sy != 300 {
+		t.Fatalf("expected no snap in screen center, got (%d,%d) snapped=%v", sx, sy, snapped)
+	}
+
+	// Disabled threshold -> no snap
+	sx, sy, _, snapped = SnapToDisplays(5, 30, 320, 272, displays, 0)
+	if snapped || sx != 5 || sy != 30 {
+		t.Fatalf("expected no snap when threshold=0, got (%d,%d) snapped=%v", sx, sy, snapped)
 	}
 }

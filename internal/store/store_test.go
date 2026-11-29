@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clash-prism/clash-prism/internal/mihomo"
+	"github.com/Lonstarcat/Clash-Prism/internal/mihomo"
 )
 
 func TestDeltaAccountingPreventsDoubleCounting(t *testing.T) {

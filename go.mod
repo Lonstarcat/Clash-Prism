@@ -1,4 +1,4 @@
-module github.com/clash-prism/clash-prism
+module github.com/Lonstarcat/Clash-Prism
 
 go 1.27.3
 

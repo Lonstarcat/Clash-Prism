@@ -1,8 +1,8 @@
 package main
 
 import (
-	"github.com/clash-prism/clash-prism/internal/collector"
-	"github.com/clash-prism/clash-prism/internal/config"
+	"github.com/Lonstarcat/Clash-Prism/internal/collector"
+	"github.com/Lonstarcat/Clash-Prism/internal/config"
 	"github.com/egoist/mygo"
 )
 
@@ -15,9 +15,14 @@ type WindowVisibilityPayload struct {
 	Visible bool   `json:"visible"`
 }
 
+type SettingsTabPayload struct {
+	Tab string `json:"tab"`
+}
+
 var (
 	MonitorTickEvent      = mygo.NewEvent[collector.MonitorSnapshot]("monitor:tick")
 	ConfigChangedEvent    = mygo.NewEvent[config.AppConfig]("config:changed")
 	SystemThemeEvent      = mygo.NewEvent[SystemThemePayload]("theme:system")
 	WindowVisibilityEvent = mygo.NewEvent[WindowVisibilityPayload]("window:visibility")
+	SettingsTabEvent      = mygo.NewEvent[SettingsTabPayload]("settings:tab")
 )

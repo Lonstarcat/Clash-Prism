@@ -11,28 +11,56 @@ import "./monitor.css";
 export function MonitorApp() {
   const { config, snapshot, dict, windowVisible, settingsVisible, isPreview, setConfigLocal } = useAppState();
   const [guideDismissed, setGuideDismissed] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [modeApplied, setModeApplied] = useState(false);
   const [settingsPreviewOpen, setSettingsPreviewOpen] = useState(false);
   const modeTimerRef = useRef<number | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const prevStatusRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     return () => {
       if (modeTimerRef.current !== null) {
         window.clearTimeout(modeTimerRef.current);
       }
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+      }
     };
   }, []);
 
+  const status = snapshot?.status;
   const needsControllerGuide =
     !isPreview &&
     snapshot !== null &&
-    (snapshot.status === "disconnected" || snapshot.status === "unauthorized");
+    (status === "disconnected" ||
+      status === "unauthorized" ||
+      (reconnecting && (status === "reconnecting" || status === "connecting")));
 
   useEffect(() => {
-    if (snapshot?.status === "running") {
+    const prev = prevStatusRef.current;
+    prevStatusRef.current = status;
+
+    if (status === "running") {
       setGuideDismissed(false);
+      setReconnecting(false);
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+    } else if (
+      reconnecting &&
+      (prev === "reconnecting" || prev === "connecting") &&
+      (status === "disconnected" || status === "unauthorized")
+    ) {
+      // Reconnect attempt finished and failed: re-enable button while keeping modal & reason open.
+      setReconnecting(false);
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
     }
-  }, [snapshot?.status]);
+  }, [status, reconnecting]);
 
   if (!config || !snapshot) {
     return (
@@ -97,7 +125,10 @@ export function MonitorApp() {
   const shellClass = [
     "cp-monitor-shell",
     config.monitor.locked ? "is-locked cp-no-drag" : "cp-drag-region",
-  ].join(" ");
+    config.monitor.clickThrough ? "is-click-through" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const mode = config.monitor.mode;
 
@@ -146,15 +177,33 @@ export function MonitorApp() {
         )}
         {needsControllerGuide && !guideDismissed && mode !== "minimal" && (
           <ControllerGuideModal
+            status={snapshot.status}
+            errorMessage={snapshot.errorMessage}
+            reconnecting={reconnecting}
             dict={dict}
             compact={mode === "compact"}
             showSettingsButton
             onReconnect={() => {
+              setReconnecting(true);
+              if (reconnectTimerRef.current !== null) {
+                window.clearTimeout(reconnectTimerRef.current);
+              }
+              reconnectTimerRef.current = window.setTimeout(() => {
+                setReconnecting(false);
+                reconnectTimerRef.current = null;
+              }, 3500);
               void ConnectionService.reconnect();
-              setGuideDismissed(true);
+            }}
+            onCheckSecret={() => {
+              if (!isPreview) {
+                void MonitorService.openSettingsTab("data");
+              }
             }}
             onOpenSettings={handleOpenSettings}
-            onDismiss={() => setGuideDismissed(true)}
+            onDismiss={() => {
+              setReconnecting(false);
+              setGuideDismissed(true);
+            }}
           />
         )}
       </div>

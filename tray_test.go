@@ -36,8 +36,11 @@ func TestToggleMonitorLabel(t *testing.T) {
 	if got := toggleMonitorLabel(false, zh); got != "显示悬浮监控器" {
 		t.Fatalf("got %q", got)
 	}
-	if zh.quit != "退出 Clash Prism" || zh.modeCompact != "紧凑监控" {
+	if zh.quit != "退出 Clash Prism" || zh.modeCompact != "紧凑监控" || zh.clickThrough != "穿透模式" || zh.snapToEdges != "边缘磁吸吸附" || zh.checkUpdates != "检查更新…" {
 		t.Fatalf("unexpected zh tray labels: %+v", zh)
+	}
+	if en.clickThrough != "Click-Through Mode" || en.snapToEdges != "Snap to Screen Edges" || en.checkUpdates != "Check for Updates…" {
+		t.Fatalf("unexpected en tray labels: %+v", en)
 	}
 }
 

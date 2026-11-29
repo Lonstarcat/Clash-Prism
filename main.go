@@ -5,12 +5,13 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/clash-prism/clash-prism/internal/collector"
-	"github.com/clash-prism/clash-prism/internal/config"
-	"github.com/clash-prism/clash-prism/internal/store"
+	"github.com/Lonstarcat/Clash-Prism/internal/collector"
+	"github.com/Lonstarcat/Clash-Prism/internal/config"
+	"github.com/Lonstarcat/Clash-Prism/internal/store"
 	"github.com/egoist/mygo"
 	_ "github.com/egoist/mygo/locales/zh-Hans"
 	_ "github.com/egoist/mygo/locales/zh-Hant"
+	mygoupdater "github.com/egoist/mygo/plugins/updater"
 )
 
 func main() {
@@ -18,13 +19,21 @@ func main() {
 	mygo.App.SetVersion(config.AppVersion)
 	mygo.App.SetLanguages("en", "zh-Hans", "zh-Hant")
 
+	// Start with automatic background checks disabled until persisted UpdateConfig
+	// is applied in WhenReady.
+	mygo.Use(mygoupdater.New(mygoupdater.Options{
+		DisableAutomaticChecks: true,
+	}))
+
 	monitorSvc := &MonitorService{}
 	connSvc := &ConnectionService{}
 	dashSvc := &DashboardService{}
+	updateSvc := &UpdateService{}
 
 	mygo.Bind(monitorSvc)
 	mygo.Bind(connSvc)
 	mygo.Bind(dashSvc)
+	mygo.Bind(updateSvc)
 
 	var (
 		cfgStore *config.Store
@@ -59,10 +68,12 @@ func main() {
 
 		col = collector.New(cfgStore, dbStore)
 		wc = NewWindowController(cfgStore, col)
+		updateMgr := NewUpdateManager(cfgStore, wc)
 
 		monitorSvc.cfgStore = cfgStore
 		monitorSvc.collector = col
 		monitorSvc.wc = wc
+		monitorSvc.updateMgr = updateMgr
 
 		connSvc.cfgStore = cfgStore
 		connSvc.collector = col
@@ -71,7 +82,12 @@ func main() {
 		dashSvc.dbStore = dbStore
 		dashSvc.collector = col
 
+		updateSvc.cfgStore = cfgStore
+		updateSvc.wc = wc
+		updateSvc.mgr = updateMgr
+
 		cfg := cfgStore.Get()
+		updateMgr.ApplyConfig(cfg.Updates)
 		if runtime.GOOS == "darwin" && !cfg.General.ShowInDock {
 			mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 		}

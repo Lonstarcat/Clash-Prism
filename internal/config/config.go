@@ -13,13 +13,16 @@ import (
 )
 
 const (
-	AppName      = "Clash Prism"
-	AppSlug      = "clash-prism"
-	AppBundleID  = "dev.clashprism.app"
-	AppVersion   = "0.1.0"
-	ConfigFile   = "config.json"
-	DatabaseFile = "traffic.db"
-	LogFile      = "clash-prism.log"
+	AppName                     = "Clash Prism"
+	AppSlug                     = "clash-prism"
+	AppBundleID                 = "dev.clashprism.app"
+	AppVersion                  = "0.1.0"
+	UpdateRepo                  = "Lonstarcat/Clash-Prism"
+	DefaultClickThroughShortcut = "CmdOrCtrl+Alt+P"
+	DefaultSnapThreshold        = 18
+	ConfigFile                  = "config.json"
+	DatabaseFile                = "traffic.db"
+	LogFile                     = "clash-prism.log"
 )
 
 type MonitorMode string
@@ -78,6 +81,9 @@ type MonitorConfig struct {
 	Mode                 MonitorMode   `json:"mode"`
 	Locked               bool          `json:"locked"`
 	AlwaysOnTop          bool          `json:"alwaysOnTop"`
+	SnapToEdges          bool          `json:"snapToEdges"`
+	SnapThreshold        int           `json:"snapThreshold"`
+	ClickThrough         bool          `json:"clickThrough"`
 	Theme                ThemeName     `json:"theme"`
 	DarkTheme            ThemeName     `json:"darkTheme"`
 	LightTheme           ThemeName     `json:"lightTheme"`
@@ -108,11 +114,18 @@ type GeneralConfig struct {
 	ShowTraySpeed bool   `json:"showTraySpeed"`
 }
 
+type UpdateConfig struct {
+	AutoCheck          bool `json:"autoCheck"`
+	AutoDownload       bool `json:"autoDownload"`
+	IncludePrereleases bool `json:"includePrereleases"`
+}
+
 type AppConfig struct {
 	SchemaVersion int              `json:"schemaVersion"`
 	Monitor       MonitorConfig    `json:"monitor"`
 	Connection    ConnectionConfig `json:"connection"`
 	General       GeneralConfig    `json:"general"`
+	Updates       UpdateConfig     `json:"updates"`
 }
 
 func DefaultMonitorFields() MonitorFields {
@@ -137,6 +150,9 @@ func DefaultConfig() AppConfig {
 			Mode:                 ModeCompact,
 			Locked:               false,
 			AlwaysOnTop:          true,
+			SnapToEdges:          true,
+			SnapThreshold:        DefaultSnapThreshold,
+			ClickThrough:         false,
 			Theme:                ThemeObsidian,
 			DarkTheme:            ThemeObsidian,
 			LightTheme:           ThemeCrystal,
@@ -163,6 +179,11 @@ func DefaultConfig() AppConfig {
 			ShowInDock:    false,
 			LaunchAtLogin: false,
 			ShowTraySpeed: true,
+		},
+		Updates: UpdateConfig{
+			AutoCheck:          true,
+			AutoDownload:       false,
+			IncludePrereleases: false,
 		},
 	}
 }
@@ -230,6 +251,14 @@ func (c *AppConfig) Sanitize() {
 	case 30, 60, 120:
 	default:
 		c.Monitor.ChartHistorySeconds = 60
+	}
+
+	if c.Monitor.SnapThreshold == 0 {
+		c.Monitor.SnapThreshold = DefaultSnapThreshold
+	} else if c.Monitor.SnapThreshold < 8 {
+		c.Monitor.SnapThreshold = 8
+	} else if c.Monitor.SnapThreshold > 48 {
+		c.Monitor.SnapThreshold = 48
 	}
 
 	if c.Connection.Mode != "manual" && c.Connection.Mode != "auto" {

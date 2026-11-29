@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/clash-prism/clash-prism/internal/mihomo"
+	"github.com/Lonstarcat/Clash-Prism/internal/mihomo"
 	_ "modernc.org/sqlite"
 )
 

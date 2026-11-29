@@ -26,6 +26,7 @@ export interface AppConfig {
   monitor: MonitorConfig;
   connection: ConnectionConfig;
   general: GeneralConfig;
+  updates: UpdateConfig;
 }
 
 export interface ConnectionConfig {
@@ -71,6 +72,9 @@ export interface MonitorConfig {
   mode: MonitorMode;
   locked: boolean;
   alwaysOnTop: boolean;
+  snapToEdges: boolean;
+  snapThreshold: number;
+  clickThrough: boolean;
   theme: ThemeName;
   darkTheme: ThemeName;
   lightTheme: ThemeName;
@@ -173,6 +177,10 @@ export interface SeriesBucket {
   upload: number;
 }
 
+export interface SettingsTabPayload {
+  tab: string;
+}
+
 /**
  * SubscriptionStatus is the normalized subscription telemetry sent to the UI.
  * Local traffic stats are NEVER mixed into provider quota fields.
@@ -222,6 +230,7 @@ export interface SystemInfo {
   isSystemDark: boolean;
   systemLocale: string;
   settingsVisible: boolean;
+  clickThroughShortcut: string;
   autoUpdateNote: string;
   license: string;
 }
@@ -251,6 +260,24 @@ export interface TrafficRankRow {
 
 export type TriState = "on" | "off" | "unknown";
 
+export interface UpdateConfig {
+  autoCheck: boolean;
+  autoDownload: boolean;
+  includePrereleases: boolean;
+}
+
+/** UpdateStatus describes the active Ed25519-signed GitHub Releases auto-update state. */
+export interface UpdateStatus {
+  enabled: boolean;
+  currentVersion: string;
+  availableVersion: string;
+  lastCheckUnix: number;
+  repo: string;
+  autoCheck: boolean;
+  autoDownload: boolean;
+  includePrereleases: boolean;
+}
+
 export interface WindowPos {
   x: number;
   y: number;
@@ -277,15 +304,18 @@ export const MonitorService = {
   hideMonitor: bind<[], void>("MonitorService.HideMonitor", () => []),
   openDashboard: bind<[], void>("MonitorService.OpenDashboard", () => []),
   openSettings: bind<[], void>("MonitorService.OpenSettings", () => []),
+  openSettingsTab: bind<[string], void>("MonitorService.OpenSettingsTab", (tab: string) => [tab]),
   resetDefaults: bind<[], AppConfig>("MonitorService.ResetDefaults", () => []),
   resetMonitorPosition: bind<[], AppConfig>("MonitorService.ResetMonitorPosition", () => []),
   setAccentColor: bind<[string], AppConfig>("MonitorService.SetAccentColor", (accent: string) => [accent]),
   setAlwaysOnTop: bind<[boolean], AppConfig>("MonitorService.SetAlwaysOnTop", (top: boolean) => [top]),
+  setClickThrough: bind<[boolean], AppConfig>("MonitorService.SetClickThrough", (enabled: boolean) => [enabled]),
   setLocked: bind<[boolean], AppConfig>("MonitorService.SetLocked", (locked: boolean) => [locked]),
   setMode: bind<[string], AppConfig>("MonitorService.SetMode", (mode: string) => [mode]),
   setOpacity: bind<[number], AppConfig>("MonitorService.SetOpacity", (opacity: number) => [opacity]),
   setProxyGroup: bind<[string], AppConfig>("MonitorService.SetProxyGroup", (group: string) => [group]),
   setScale: bind<[number], AppConfig>("MonitorService.SetScale", (scale: number) => [scale]),
+  setSnapToEdges: bind<[boolean, number], AppConfig>("MonitorService.SetSnapToEdges", (enabled: boolean, threshold: number) => [enabled, threshold]),
   setSubscription: bind<[string], AppConfig>("MonitorService.SetSubscription", (sub: string) => [sub]),
   setSystemThemePair: bind<[string, string], AppConfig>("MonitorService.SetSystemThemePair", (darkTheme: string, lightTheme: string) => [darkTheme, lightTheme]),
   setTheme: bind<[string], AppConfig>("MonitorService.SetTheme", (theme: string) => [theme]),
@@ -311,6 +341,13 @@ export const DashboardService = {
   getOverview: bind<[string, boolean], OverviewStats>("DashboardService.GetOverview", (timeRange: string, proxyOnly: boolean) => [timeRange, proxyOnly]),
 } as const;
 
+/** UpdateService exposes independent signed auto-update controls to the Preact frontend. */
+export const UpdateService = {
+  checkForUpdates: bind<[], void>("UpdateService.CheckForUpdates", () => []),
+  getStatus: bind<[], UpdateStatus>("UpdateService.GetStatus", () => []),
+  updateSettings: bind<[UpdateConfig], AppConfig>("UpdateService.UpdateSettings", (patch: UpdateConfig) => [patch]),
+} as const;
+
 // ---- Events ----
 
 /** Events sent by the Go side. Subscribe with `events.name.on(listener)`. */
@@ -319,4 +356,5 @@ export const events = {
   configChanged: event<AppConfig>("config:changed"),
   themeSystem: event<SystemThemePayload>("theme:system"),
   windowVisibility: event<WindowVisibilityPayload>("window:visibility"),
+  settingsTab: event<SettingsTabPayload>("settings:tab"),
 } as const;

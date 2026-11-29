@@ -11,6 +11,7 @@ import { resolveTheme, THEME_LIST, ACCENT_LIST } from "../src/theme/theme";
 import { formatGroupTypeLabel, formatProxyModeLabel, getDict, resolveLang } from "../src/i18n";
 import { nextMonitorMode } from "../src/components/WindowControls";
 import { buildPreviewConfig, buildPreviewSnapshot } from "../src/utils/previewData";
+import { createChartScaleState, niceAxisCeiling, stepChartScale } from "../src/utils/chartScale";
 
 describe("Traffic formatting & stability", () => {
   test("formatSpeed handles zero, KB/s, MB/s, GB/s", () => {
@@ -116,9 +117,54 @@ describe("i18n & preview scenarios", () => {
     const nosub = buildPreviewSnapshot("nosub");
     expect(nosub.subscription.available).toBe(false);
 
-    const cfg = buildPreviewConfig(new URLSearchParams("mode=minimal&theme=warm&locked=1&pinned=0"));
+    const cfg = buildPreviewConfig(new URLSearchParams("mode=minimal&theme=warm&locked=1&pinned=0&clickThrough=1"));
     expect(cfg.monitor.mode).toBe("minimal");
     expect(cfg.monitor.locked).toBe(true);
     expect(cfg.monitor.alwaysOnTop).toBe(false);
+    expect(cfg.monitor.snapToEdges).toBe(true);
+    expect(cfg.monitor.snapThreshold).toBe(18);
+    expect(cfg.monitor.clickThrough).toBe(true);
+    expect(cfg.updates.autoCheck).toBe(true);
+  });
+});
+
+describe("Chart Y-axis hysteresis stability", () => {
+  test("rounds ceilings cleanly and expands immediately on new spikes", () => {
+    const MB = 1024 * 1024;
+    expect(niceAxisCeiling(0)).toBe(64 * 1024);
+    expect(niceAxisCeiling(2 * MB * 1.12)).toBe(2.5 * MB);
+    expect(niceAxisCeiling(16 * MB * 1.12)).toBe(20 * MB);
+
+    let state = createChartScaleState(2 * MB);
+    expect(state.ceiling).toBe(2.5 * MB);
+
+    // A sudden 16 MB/s spike expands immediately on the very next sample.
+    state = stepChartScale(state, 16 * MB);
+    expect(state.ceiling).toBe(20 * MB);
+    expect(state.lowTicks).toBe(0);
+  });
+
+  test("holds ceiling steady when an old 16 MB/s peak leaves a 2 MB/s window, then decays smoothly", () => {
+    const MB = 1024 * 1024;
+    let state = createChartScaleState(16 * MB);
+    const highCeiling = state.ceiling;
+    expect(highCeiling).toBe(20 * MB);
+
+    // Peak exits the 60s window; current steady download is 2 MB/s.
+    // On the first 4 samples (holdTicks=5), ceiling stays completely steady (0px jump!).
+    for (let i = 0; i < 4; i++) {
+      state = stepChartScale(state, 2 * MB);
+      expect(state.ceiling).toBe(highCeiling);
+    }
+
+    // Subsequent consecutive low samples smoothly decay toward 2.5 MB/s instead of snapping in 1 tick.
+    state = stepChartScale(state, 2 * MB);
+    expect(state.ceiling).toBeLessThan(highCeiling);
+    expect(state.ceiling).toBeGreaterThan(2.5 * MB);
+
+    for (let i = 0; i < 25; i++) {
+      state = stepChartScale(state, 2 * MB);
+    }
+    expect(state.ceiling).toBe(2.5 * MB);
   });
 });

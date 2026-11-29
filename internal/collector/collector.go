@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/clash-prism/clash-prism/internal/config"
-	"github.com/clash-prism/clash-prism/internal/mihomo"
-	"github.com/clash-prism/clash-prism/internal/store"
+	"github.com/Lonstarcat/Clash-Prism/internal/config"
+	"github.com/Lonstarcat/Clash-Prism/internal/mihomo"
+	"github.com/Lonstarcat/Clash-Prism/internal/store"
 )
 
 type ConnectionState string

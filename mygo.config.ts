@@ -23,6 +23,10 @@ export default defineConfig({
     displayName: "Clash Prism",
     installDirName: "Clash Prism",
   },
-  // Auto-updates are intentionally disabled until an independent Clash Prism
-  // release repository and signing key are configured.
+  updates: {
+    publicKey: "fq895+d6/lMym+Icw7R7XKYHZiddRiTB/zB3mlSN1EM=",
+    github: "Lonstarcat/Clash-Prism",
+    changelog: "CHANGELOG.md",
+    deltas: 3,
+  },
 });

@@ -4,7 +4,7 @@
 
 # Clash Prism
 
-**Lightweight, modern, cross-platform floating desktop monitor and traffic analyzer for Clash / Mihomo.**
+**Lightweight, modern, cross-platform floating desktop monitor and traffic analyzer for Clash / Mihomo — visually inspired by [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) (special thanks to [@RMvdesi](https://github.com/RMvdesi)).**
 
 English · [简体中文](README.zh-CN.md) · [Mini Monitor Guide](docs/MINI_MONITOR.md)
 
@@ -14,14 +14,14 @@ English · [简体中文](README.zh-CN.md) · [Mini Monitor Guide](docs/MINI_MON
 
 **Clash Prism** is an independent, clean-room desktop utility built with **Go + MyGo + Preact + TypeScript + Vite**. It combines two complementary workflows powered by a single shared telemetry engine and SQLite database:
 
-1. **Floating Desktop Monitor** — A frameless, freely draggable, natively always-on-top desktop widget with 3 live-switchable layouts (**Minimal Bar**, **Compact Monitor**, **Full Monitor**) and 4 optical themes inspired by Obsidian Prism.
+1. **Floating Desktop Monitor** — A frameless, freely draggable, natively always-on-top desktop widget with 3 live-switchable layouts (**Minimal Bar**, **Compact Monitor**, **Full Monitor**), **magnetic screen edge snapping**, **click-through mode**, and 4 optical themes inspired by [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism).
 2. **Traffic Analytics Dashboard** — Overview, per-application, per-domain, per-node, subscription usage, real-time connections, searchable access log, and CSV export.
 
-## Relationship & Attribution
+## Relationship, Attribution & Acknowledgements
 
 - **Clean-room implementation**: All source code in this repository is written independently under the [MIT License](LICENSE).
+- **Visual design & special thanks**: The UI visual language, 4-theme optical palette (Obsidian / Warm / Crystal / Alabaster), and restrained graphite surface aesthetic are heavily inspired by **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)**. Huge thanks to **[@RMvdesi](https://github.com/RMvdesi)** for creating such an inspiring optical design system! All styles in Clash Prism are implemented from scratch with independent CSS design tokens.
 - **Functional inspiration**: Inspired by [clash-traffic](https://github.com/lufficc/clash-traffic), designed to pair with [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) and the [Mihomo](https://github.com/MetaCubeX/mihomo) proxy kernel.
-- **Visual design language**: The 4-theme optical palette and restrained graphite surface style are inspired by [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism), implemented from scratch with independent CSS design tokens.
 - Clash Prism is **not** officially affiliated with or endorsed by Clash Verge Rev, Mihomo, clash-traffic, or Obsidian Prism.
 
 ## Features
@@ -52,14 +52,15 @@ Lock and Always on Top are **completely independent** controls always visible in
 | On | On | Position locked, floats above normal apps, all buttons remain clickable |
 
 ### Usage Tips
-- **Dragging**: Drag anywhere on the floating monitor outside buttons/controls. When **Lock Position** is enabled, dragging is blocked while buttons remain interactive.
+- **Dragging & Magnetic Edge Snap**: Drag anywhere on the floating monitor outside buttons/controls. When **Magnetic Screen Edge Snap** is enabled (default `18 px`), releasing near a display work-area edge smoothly snaps flush without blocking multi-display drags.
+- **Click-Through Mode**: Powered by native MyGo `SetIgnoreMouseEvents`. When enabled, mouse clicks pass directly through the monitor to underlying apps; toggle it back off anytime via the **system tray / menu bar**, **Settings → Window**, or the global shortcut **`CmdOrCtrl+Alt+P`** (`⌘⌥P` on macOS / `Ctrl+Alt+P` on Windows).
 - **Policy Group & Subscription**: Open **Settings → Data Source** to switch between `Auto` and any specific Mihomo policy group or subscription.
 - **Reset Window Position**: Use the system tray / menu bar item **Reset Monitor Position** or **Settings → Window → Reset Position** to snap back to the primary display's top-right work area.
 - **Connecting to Mihomo**: Auto-discovers Clash Verge Rev (`verge.yaml`, `clash-verge.yaml`, `profiles.yaml`, Unix socket `/tmp/verge/verge-mihomo.sock` on macOS, Named Pipe on Windows, or `127.0.0.1:9097`). Manual endpoint + secret override is also supported. Clash Prism is **strictly read-only** and never modifies Mihomo or Clash Verge Rev configs.
 
-## Data & Update Isolation
+## Data Isolation & Signed Auto Updates
 - Config, SQLite database (`traffic.db`), and logs are stored in Clash Prism's own isolated directory (`~/Library/Application Support/Clash Prism` on macOS, `%APPDATA%\Clash Prism` on Windows) and never touch Clash Traffic data.
-- Automatic updates are **disabled** in v0.1.0 until a dedicated Clash Prism release repository and signing key are configured.
+- **Independent Signed Auto Updates**: Configured for `Lonstarcat/Clash-Prism` with **Ed25519 signature verification** (`updates.publicKey` in `mygo.config.ts`) via GitHub Releases, with toggles for automatic checks, automatic downloads, and prereleases in **Settings → About**. See [docs/release.workflow.yml](docs/release.workflow.yml) for CI release automation.
 
 ## Supported Platforms
 - **macOS**: macOS 13.0+ (Apple Silicon built & tested; Universal / Intel packaging supported via MyGo)
@@ -92,7 +93,6 @@ bun run build
 ## Known Limitations
 - macOS native full-screen Spaces may restrict floating windows depending on OS policies.
 - Windows runtime window testing (DPI scaling, multi-monitor, Named Pipe) is currently pending verification on a physical Windows machine.
-- Auto-update is intentionally disabled in v0.1.0.
 - Read-only monitoring only in v0.1.0 (switching proxy nodes, toggling TUN/System Proxy from the monitor are planned for v2).
 
 ## License

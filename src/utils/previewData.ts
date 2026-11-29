@@ -101,6 +101,9 @@ export function buildPreviewConfig(params: URLSearchParams): AppConfig {
       mode,
       locked,
       alwaysOnTop: pinned,
+      snapToEdges: params.get("snap") !== "0",
+      snapThreshold: 18,
+      clickThrough: params.get("clickThrough") === "1",
       theme,
       darkTheme: "obsidian",
       lightTheme: "crystal",
@@ -136,6 +139,11 @@ export function buildPreviewConfig(params: URLSearchParams): AppConfig {
       showInDock: false,
       launchAtLogin: false,
       showTraySpeed: true,
+    },
+    updates: {
+      autoCheck: true,
+      autoDownload: false,
+      includePrereleases: false,
     },
   };
 }

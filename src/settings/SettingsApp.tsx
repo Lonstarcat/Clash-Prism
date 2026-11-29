@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ConnectionService, MonitorService, type MonitorFields } from "../mygo";
+import {
+  ConnectionService,
+  MonitorService,
+  UpdateService,
+  events,
+  type MonitorFields,
+  type UpdateStatus,
+} from "../mygo";
 import { useAppState } from "../hooks/useAppState";
 import { ACCENT_LIST, THEME_LIST, type AccentName, type MonitorMode, type ThemeName } from "../theme/theme";
 import { BrandIcon } from "../components/Icons";
@@ -9,16 +16,29 @@ import "./settings.css";
 
 type TabKey = "appearance" | "behavior" | "data" | "about";
 
+function parseInitialTab(): TabKey {
+  if (typeof window === "undefined") return "appearance";
+  const t = new URLSearchParams(window.location.search).get("tab");
+  if (t === "appearance" || t === "behavior" || t === "data" || t === "about") {
+    return t;
+  }
+  return "appearance";
+}
+
 export function SettingsApp() {
   const { config, snapshot, systemInfo, lang, dict, isPreview, setConfigLocal } = useAppState();
-  const [tab, setTab] = useState<TabKey>("appearance");
+  const [tab, setTab] = useState<TabKey>(() => parseInitialTab());
   const [endpoint, setEndpoint] = useState("");
   const [secret, setSecret] = useState("");
   const [connMode, setConnMode] = useState("auto");
   const [testMsg, setTestMsg] = useState<string>("");
   const [testing, setTesting] = useState(false);
   const [guideDismissed, setGuideDismissed] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const msgTimerRef = useRef<number | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const prevStatusRef = useRef<string | undefined>(undefined);
 
   const showTempMsg = (msg: string, durationMs = 3000) => {
     if (msgTimerRef.current !== null) {
@@ -36,19 +56,56 @@ export function SettingsApp() {
       if (msgTimerRef.current !== null) {
         window.clearTimeout(msgTimerRef.current);
       }
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+      }
     };
   }, []);
 
   useEffect(() => {
-    if (snapshot?.status === "running") {
-      setGuideDismissed(false);
-    }
-  }, [snapshot?.status]);
+    if (isPreview) return;
+    return events.settingsTab.on((payload) => {
+      const t = payload.tab;
+      if (t === "appearance" || t === "behavior" || t === "data" || t === "about") {
+        setTab(t);
+        if (t === "data") {
+          setGuideDismissed(true);
+        }
+      }
+    });
+  }, [isPreview]);
 
+  const status = snapshot?.status;
   const needsControllerGuide =
     !isPreview &&
     snapshot !== null &&
-    (snapshot.status === "disconnected" || snapshot.status === "unauthorized");
+    (status === "disconnected" ||
+      status === "unauthorized" ||
+      (reconnecting && (status === "reconnecting" || status === "connecting")));
+
+  useEffect(() => {
+    const prev = prevStatusRef.current;
+    prevStatusRef.current = status;
+
+    if (status === "running") {
+      setGuideDismissed(false);
+      setReconnecting(false);
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+    } else if (
+      reconnecting &&
+      (prev === "reconnecting" || prev === "connecting") &&
+      (status === "disconnected" || status === "unauthorized")
+    ) {
+      setReconnecting(false);
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+    }
+  }, [status, reconnecting]);
 
   useEffect(() => {
     if (config) {
@@ -57,6 +114,25 @@ export function SettingsApp() {
       setConnMode(config.connection.mode);
     }
   }, [config?.connection.endpoint, config?.connection.mode]);
+
+  useEffect(() => {
+    if (isPreview) return;
+    let alive = true;
+    UpdateService.getStatus()
+      .then((st) => {
+        if (alive) setUpdateStatus(st);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [
+    isPreview,
+    tab,
+    config?.updates.autoCheck,
+    config?.updates.autoDownload,
+    config?.updates.includePrereleases,
+  ]);
 
   if (!config) {
     return (
@@ -120,6 +196,23 @@ export function SettingsApp() {
     setConfigLocal(updated);
     showTempMsg(dict.savedReconnecting, 3000);
   };
+
+  const handleSaveUpdates = async (override: Partial<typeof config.updates>) => {
+    const next = {
+      ...config.updates,
+      ...override,
+    };
+    const updated = await UpdateService.updateSettings(next);
+    setConfigLocal(updated);
+    if (!isPreview) {
+      UpdateService.getStatus().then(setUpdateStatus).catch(() => {});
+    }
+  };
+
+  const shortcutLabel =
+    systemInfo?.platform === "darwin"
+      ? "⌘⌥P"
+      : systemInfo?.clickThroughShortcut?.replace("CmdOrCtrl", "Ctrl") || "Ctrl+Alt+P";
 
   const groups = snapshot?.proxy.availableGroups || [];
   const subs = snapshot?.availableSubscriptions || [];
@@ -347,6 +440,59 @@ export function SettingsApp() {
               </div>
 
               <div class="cp-row">
+                <div class="cp-row-text">
+                  <span class="cp-row-title">{dict.snapToggle}</span>
+                  <span class="cp-row-desc">{dict.snapDesc}</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={m.snapToEdges}
+                  class={`cp-switch ${m.snapToEdges ? "is-on" : ""}`}
+                  onClick={async () =>
+                    setConfigLocal(await MonitorService.setSnapToEdges(!m.snapToEdges, m.snapThreshold))
+                  }
+                />
+              </div>
+
+              {m.snapToEdges && (
+                <div class="cp-row">
+                  <div class="cp-row-text">
+                    <span class="cp-row-title">{dict.snapThresholdLabel}</span>
+                    <span class="cp-row-desc tabular-nums">{m.snapThreshold} px</span>
+                  </div>
+                  <input
+                    type="range"
+                    class="cp-range"
+                    min="8"
+                    max="48"
+                    step="2"
+                    value={m.snapThreshold}
+                    onInput={async (e) => {
+                      const px = Number(e.currentTarget.value);
+                      setConfigLocal(await MonitorService.setSnapToEdges(true, px));
+                    }}
+                  />
+                </div>
+              )}
+
+              <div class="cp-row">
+                <div class="cp-row-text">
+                  <span class="cp-row-title">{dict.clickThroughToggle}</span>
+                  <span class="cp-row-desc">
+                    {dict.clickThroughDesc.replace("{shortcut}", shortcutLabel)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={m.clickThrough}
+                  class={`cp-switch ${m.clickThrough ? "is-on" : ""}`}
+                  onClick={async () => setConfigLocal(await MonitorService.setClickThrough(!m.clickThrough))}
+                />
+              </div>
+
+              <div class="cp-row">
                 <span class="cp-row-title">{dict.showTraySpeed}</span>
                 <button
                   type="button"
@@ -566,50 +712,123 @@ export function SettingsApp() {
         )}
 
         {tab === "about" && (
-          <div class="cp-section">
-            <div class="cp-brand" style={{ gap: "10px" }}>
-              <BrandIcon size={34} />
+          <>
+            <div class="cp-section">
+              <div class="cp-brand" style={{ gap: "10px" }}>
+                <BrandIcon size={34} />
+                <div class="cp-row-text">
+                  <span class="cp-row-title" style={{ fontSize: "15px" }}>
+                    Clash Prism v{systemInfo?.version || "0.1.0"}
+                  </span>
+                  <span class="cp-row-desc">{dict.aboutSubtitle}</span>
+                </div>
+              </div>
+
               <div class="cp-row-text">
-                <span class="cp-row-title" style={{ fontSize: "15px" }}>
-                  Clash Prism v{systemInfo?.version || "0.1.0"}
-                </span>
-                <span class="cp-row-desc">
-                  {dict.aboutSubtitle}
+                <span class="cp-row-desc">{dict.dataDirLabel}</span>
+                <div class="cp-mono-box">{systemInfo?.dataDir || "—"}</div>
+              </div>
+
+              <div class="cp-row-text">
+                <span class="cp-row-desc">{dict.licenseLabel}</span>
+                <span class="cp-row-desc" style={{ lineHeight: 1.55 }}>
+                  {dict.licenseNotice}
                 </span>
               </div>
             </div>
 
-            <div class="cp-row-text">
-              <span class="cp-row-desc">{dict.dataDirLabel}</span>
-              <div class="cp-mono-box">{systemInfo?.dataDir || "—"}</div>
-            </div>
+            <div class="cp-section">
+              <div class="cp-row">
+                <div class="cp-row-text">
+                  <span class="cp-section-title">{dict.autoUpdateLabel}</span>
+                  <span class="cp-row-desc">
+                    {dict.updateSignedBadge} · {updateStatus?.repo || "Lonstarcat/Clash-Prism"} · {dict.updateChannelPublic}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  class="cp-btn cp-btn--primary"
+                  onClick={() => void UpdateService.checkForUpdates()}
+                >
+                  {dict.checkForUpdates}
+                </button>
+              </div>
 
-            <div class="cp-row-text">
-              <span class="cp-row-desc">{dict.autoUpdateLabel}</span>
-              <span class="cp-row-title" style={{ fontSize: "12px" }}>
-                {dict.autoUpdateDisabled}
-              </span>
-            </div>
+              {updateStatus?.availableVersion && (
+                <span class="cp-row-title" style={{ color: "var(--cp-accent-primary)", fontSize: "12px" }}>
+                  {dict.updateAvailableBadge.replace("{ver}", updateStatus.availableVersion)}
+                </span>
+              )}
 
-            <div class="cp-row-text">
-              <span class="cp-row-desc">{dict.licenseLabel}</span>
-              <span class="cp-row-desc" style={{ lineHeight: 1.55 }}>
-                {dict.licenseNotice}
-              </span>
+              {updateStatus && !updateStatus.enabled && (
+                <span class="cp-row-desc">{dict.updateDevNotice}</span>
+              )}
+
+              <div class="cp-row">
+                <span class="cp-row-title">{dict.updateAutoCheck}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={config.updates.autoCheck}
+                  class={`cp-switch ${config.updates.autoCheck ? "is-on" : ""}`}
+                  onClick={() => void handleSaveUpdates({ autoCheck: !config.updates.autoCheck })}
+                />
+              </div>
+
+              <div class="cp-row">
+                <span class="cp-row-title">{dict.updateAutoDownload}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={config.updates.autoDownload}
+                  class={`cp-switch ${config.updates.autoDownload ? "is-on" : ""}`}
+                  onClick={() => void handleSaveUpdates({ autoDownload: !config.updates.autoDownload })}
+                />
+              </div>
+
+              <div class="cp-row">
+                <span class="cp-row-title">{dict.updatePrereleases}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={config.updates.includePrereleases}
+                  class={`cp-switch ${config.updates.includePrereleases ? "is-on" : ""}`}
+                  onClick={() =>
+                    void handleSaveUpdates({ includePrereleases: !config.updates.includePrereleases })
+                  }
+                />
+              </div>
             </div>
-          </div>
+          </>
         )}
       </div>
 
       {needsControllerGuide && !guideDismissed && (
         <ControllerGuideModal
+          status={snapshot.status}
+          errorMessage={snapshot.errorMessage}
+          reconnecting={reconnecting}
           dict={dict}
           onReconnect={() => {
+            setReconnecting(true);
+            if (reconnectTimerRef.current !== null) {
+              window.clearTimeout(reconnectTimerRef.current);
+            }
+            reconnectTimerRef.current = window.setTimeout(() => {
+              setReconnecting(false);
+              reconnectTimerRef.current = null;
+            }, 3500);
             void ConnectionService.reconnect();
-            setGuideDismissed(true);
-            showTempMsg(dict.savedReconnecting, 3000);
           }}
-          onDismiss={() => setGuideDismissed(true)}
+          onCheckSecret={() => {
+            setTab("data");
+            setReconnecting(false);
+            setGuideDismissed(true);
+          }}
+          onDismiss={() => {
+            setReconnecting(false);
+            setGuideDismissed(true);
+          }}
         />
       )}
     </div>

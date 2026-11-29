@@ -288,14 +288,15 @@
 }
 
 .cp-btn--primary {
-  background: var(--cp-accent-primary);
-  border-color: var(--cp-accent-primary);
-  color: #ffffff;
+  background: var(--cp-btn-primary-bg);
+  border-color: var(--cp-btn-primary-bg);
+  color: var(--cp-btn-primary-fg);
 }
 
 .cp-btn--primary:hover {
-  opacity: 0.92;
-  background: var(--cp-accent-primary);
+  background: var(--cp-btn-primary-hover-bg);
+  border-color: var(--cp-btn-primary-hover-bg);
+  color: var(--cp-btn-primary-fg);
 }
 
 .cp-btn-row {

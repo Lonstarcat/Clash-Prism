@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Clash Prism — Cross-platform desktop floating monitor and traffic analyzer for Clash / Mihomo",
+  "description": "Clash Prism — Cross-platform floating desktop monitor and traffic analyzer for Clash / Mihomo, visually inspired by Obsidian Prism (special thanks to @RMvdesi)",
   "scripts": {
     "dev": "mygo dev",
     "build": "mygo build -skip-installer",

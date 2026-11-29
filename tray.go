@@ -7,9 +7,10 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/clash-prism/clash-prism/internal/collector"
-	"github.com/clash-prism/clash-prism/internal/config"
+	"github.com/Lonstarcat/Clash-Prism/internal/collector"
+	"github.com/Lonstarcat/Clash-Prism/internal/config"
 	"github.com/egoist/mygo"
+	mygoupdater "github.com/egoist/mygo/plugins/updater"
 )
 
 //go:embed resources/tray-icon.png
@@ -23,9 +24,12 @@ type trayStrings struct {
 	modeFull      string
 	lockPosition  string
 	alwaysOnTop   string
+	clickThrough  string
+	snapToEdges   string
 	resetPosition string
 	openDashboard string
 	settings      string
+	checkUpdates  string
 	quit          string
 }
 
@@ -86,9 +90,12 @@ func getTrayStrings(lang string) trayStrings {
 			modeFull:      "完整监控",
 			lockPosition:  "固定位置",
 			alwaysOnTop:   "始终置顶",
+			clickThrough:  "穿透模式",
+			snapToEdges:   "边缘磁吸吸附",
 			resetPosition: "恢复默认位置",
 			openDashboard: "打开完整 Dashboard",
 			settings:      "设置…",
+			checkUpdates:  "检查更新…",
 			quit:          "退出 Clash Prism",
 		}
 	}
@@ -100,9 +107,12 @@ func getTrayStrings(lang string) trayStrings {
 		modeFull:      "Full Monitor",
 		lockPosition:  "Lock Position",
 		alwaysOnTop:   "Always on Top",
+		clickThrough:  "Click-Through Mode",
+		snapToEdges:   "Snap to Screen Edges",
 		resetPosition: "Reset Monitor Position",
 		openDashboard: "Open Dashboard",
 		settings:      "Settings…",
+		checkUpdates:  "Check for Updates…",
 		quit:          "Quit Clash Prism",
 	}
 }
@@ -112,16 +122,19 @@ type TrayManager struct {
 	wc   *WindowController
 	cfg  *config.Store
 
-	itemToggleMon *mygo.MenuItem
-	itemMinimal   *mygo.MenuItem
-	itemCompact   *mygo.MenuItem
-	itemFull      *mygo.MenuItem
-	itemLock      *mygo.MenuItem
-	itemPin       *mygo.MenuItem
-	itemResetPos  *mygo.MenuItem
-	itemDashboard *mygo.MenuItem
-	itemSettings  *mygo.MenuItem
-	itemQuit      *mygo.MenuItem
+	itemToggleMon    *mygo.MenuItem
+	itemMinimal      *mygo.MenuItem
+	itemCompact      *mygo.MenuItem
+	itemFull         *mygo.MenuItem
+	itemLock         *mygo.MenuItem
+	itemPin          *mygo.MenuItem
+	itemClickThrough *mygo.MenuItem
+	itemSnapEdges    *mygo.MenuItem
+	itemResetPos     *mygo.MenuItem
+	itemDashboard    *mygo.MenuItem
+	itemSettings     *mygo.MenuItem
+	itemCheckUpdates *mygo.MenuItem
+	itemQuit         *mygo.MenuItem
 }
 
 func NewTrayManager(wc *WindowController, cfgStore *config.Store) (*TrayManager, error) {
@@ -204,6 +217,27 @@ func NewTrayManager(wc *WindowController, cfgStore *config.Store) (*TrayManager,
 		},
 	}
 
+	tm.itemClickThrough = &mygo.MenuItem{
+		ID:      "click-through",
+		Label:   tr.clickThrough,
+		Type:    mygo.MenuItemCheckbox,
+		Checked: c.Monitor.ClickThrough,
+		Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+			wc.ToggleClickThrough()
+		},
+	}
+
+	tm.itemSnapEdges = &mygo.MenuItem{
+		ID:      "snap-edges",
+		Label:   tr.snapToEdges,
+		Type:    mygo.MenuItemCheckbox,
+		Checked: c.Monitor.SnapToEdges,
+		Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+			cur := cfgStore.Get().Monitor
+			wc.SetSnapToEdges(!cur.SnapToEdges, cur.SnapThreshold)
+		},
+	}
+
 	tm.itemResetPos = &mygo.MenuItem{
 		ID:    "reset-pos",
 		Label: tr.resetPosition,
@@ -228,6 +262,14 @@ func NewTrayManager(wc *WindowController, cfgStore *config.Store) (*TrayManager,
 		},
 	}
 
+	tm.itemCheckUpdates = &mygo.MenuItem{
+		ID:    "check-updates",
+		Label: tr.checkUpdates,
+		Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+			mygoupdater.CheckForUpdates()
+		},
+	}
+
 	tm.itemQuit = &mygo.MenuItem{
 		ID:    "quit",
 		Label: tr.quit,
@@ -245,10 +287,13 @@ func NewTrayManager(wc *WindowController, cfgStore *config.Store) (*TrayManager,
 		mygo.Separator(),
 		tm.itemLock,
 		tm.itemPin,
+		tm.itemClickThrough,
+		tm.itemSnapEdges,
 		tm.itemResetPos,
 		mygo.Separator(),
 		tm.itemDashboard,
 		tm.itemSettings,
+		tm.itemCheckUpdates,
 		mygo.Separator(),
 		tm.itemQuit,
 	})
@@ -286,9 +331,12 @@ func (tm *TrayManager) SyncConfig(c config.AppConfig) {
 	tm.itemFull.SetLabel(tr.modeFull)
 	tm.itemLock.SetLabel(tr.lockPosition)
 	tm.itemPin.SetLabel(tr.alwaysOnTop)
+	tm.itemClickThrough.SetLabel(tr.clickThrough)
+	tm.itemSnapEdges.SetLabel(tr.snapToEdges)
 	tm.itemResetPos.SetLabel(tr.resetPosition)
 	tm.itemDashboard.SetLabel(tr.openDashboard)
 	tm.itemSettings.SetLabel(tr.settings)
+	tm.itemCheckUpdates.SetLabel(tr.checkUpdates)
 	tm.itemQuit.SetLabel(tr.quit)
 
 	tm.itemMinimal.SetChecked(c.Monitor.Mode == config.ModeMinimal)
@@ -296,6 +344,8 @@ func (tm *TrayManager) SyncConfig(c config.AppConfig) {
 	tm.itemFull.SetChecked(c.Monitor.Mode == config.ModeFull)
 	tm.itemLock.SetChecked(c.Monitor.Locked)
 	tm.itemPin.SetChecked(c.Monitor.AlwaysOnTop)
+	tm.itemClickThrough.SetChecked(c.Monitor.ClickThrough)
+	tm.itemSnapEdges.SetChecked(c.Monitor.SnapToEdges)
 	if !c.General.ShowTraySpeed && runtime.GOOS == "darwin" {
 		tm.tray.SetTitle("")
 	}

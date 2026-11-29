@@ -5,23 +5,24 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/clash-prism/clash-prism/internal/collector"
-	"github.com/clash-prism/clash-prism/internal/config"
-	"github.com/clash-prism/clash-prism/internal/store"
+	"github.com/Lonstarcat/Clash-Prism/internal/collector"
+	"github.com/Lonstarcat/Clash-Prism/internal/config"
+	"github.com/Lonstarcat/Clash-Prism/internal/store"
 	"github.com/egoist/mygo"
 )
 
 type SystemInfo struct {
-	AppName         string `json:"appName"`
-	Version         string `json:"version"`
-	Platform        string `json:"platform"`
-	Arch            string `json:"arch"`
-	DataDir         string `json:"dataDir"`
-	IsSystemDark    bool   `json:"isSystemDark"`
-	SystemLocale    string `json:"systemLocale"`
-	SettingsVisible bool   `json:"settingsVisible"`
-	AutoUpdateNote  string `json:"autoUpdateNote"`
-	License         string `json:"license"`
+	AppName              string `json:"appName"`
+	Version              string `json:"version"`
+	Platform             string `json:"platform"`
+	Arch                 string `json:"arch"`
+	DataDir              string `json:"dataDir"`
+	IsSystemDark         bool   `json:"isSystemDark"`
+	SystemLocale         string `json:"systemLocale"`
+	SettingsVisible      bool   `json:"settingsVisible"`
+	ClickThroughShortcut string `json:"clickThroughShortcut"`
+	AutoUpdateNote       string `json:"autoUpdateNote"`
+	License              string `json:"license"`
 }
 
 type ConnectionTestResult struct {
@@ -35,6 +36,7 @@ type MonitorService struct {
 	cfgStore  *config.Store
 	collector *collector.Collector
 	wc        *WindowController
+	updateMgr *UpdateManager
 }
 
 func (s *MonitorService) GetSnapshot() collector.MonitorSnapshot {
@@ -47,16 +49,17 @@ func (s *MonitorService) GetConfig() config.AppConfig {
 
 func (s *MonitorService) GetSystemInfo() SystemInfo {
 	return SystemInfo{
-		AppName:         config.AppName,
-		Version:         config.AppVersion,
-		Platform:        runtime.GOOS,
-		Arch:            runtime.GOARCH,
-		DataDir:         s.cfgStore.DataDir(),
-		IsSystemDark:    mygo.Theme.IsDark(),
-		SystemLocale:    primarySystemLocale(),
-		SettingsVisible: s.wc.IsSettingsVisible(),
-		AutoUpdateNote:  "Disabled (standalone clean-room build; no upstream update channel)",
-		License:         "MIT",
+		AppName:              config.AppName,
+		Version:              config.AppVersion,
+		Platform:             runtime.GOOS,
+		Arch:                 runtime.GOARCH,
+		DataDir:              s.cfgStore.DataDir(),
+		IsSystemDark:         mygo.Theme.IsDark(),
+		SystemLocale:         primarySystemLocale(),
+		SettingsVisible:      s.wc.IsSettingsVisible(),
+		ClickThroughShortcut: config.DefaultClickThroughShortcut,
+		AutoUpdateNote:       "Ed25519 signed independent channel (" + config.UpdateRepo + ")",
+		License:              "MIT",
 	}
 }
 
@@ -70,6 +73,14 @@ func (s *MonitorService) SetLocked(locked bool) config.AppConfig {
 
 func (s *MonitorService) SetAlwaysOnTop(top bool) config.AppConfig {
 	return s.wc.SetAlwaysOnTop(top)
+}
+
+func (s *MonitorService) SetClickThrough(enabled bool) config.AppConfig {
+	return s.wc.SetClickThrough(enabled)
+}
+
+func (s *MonitorService) SetSnapToEdges(enabled bool, threshold int) config.AppConfig {
+	return s.wc.SetSnapToEdges(enabled, threshold)
 }
 
 func (s *MonitorService) SetTheme(theme string) config.AppConfig {
@@ -129,6 +140,9 @@ func (s *MonitorService) UpdateMonitorSettings(patch config.MonitorConfig) confi
 		c.Monitor.Mode = patch.Mode
 		c.Monitor.Locked = patch.Locked
 		c.Monitor.AlwaysOnTop = patch.AlwaysOnTop
+		c.Monitor.SnapToEdges = patch.SnapToEdges
+		c.Monitor.SnapThreshold = patch.SnapThreshold
+		c.Monitor.ClickThrough = patch.ClickThrough
 		c.Monitor.Theme = patch.Theme
 		c.Monitor.DarkTheme = patch.DarkTheme
 		c.Monitor.LightTheme = patch.LightTheme
@@ -147,6 +161,12 @@ func (s *MonitorService) UpdateMonitorSettings(patch config.MonitorConfig) confi
 	}
 	if prev.Monitor.AlwaysOnTop != updated.Monitor.AlwaysOnTop {
 		s.wc.SetAlwaysOnTop(updated.Monitor.AlwaysOnTop)
+	}
+	if prev.Monitor.ClickThrough != updated.Monitor.ClickThrough {
+		s.wc.SetClickThrough(updated.Monitor.ClickThrough)
+	}
+	if prev.Monitor.SnapToEdges != updated.Monitor.SnapToEdges || prev.Monitor.SnapThreshold != updated.Monitor.SnapThreshold {
+		s.wc.SetSnapToEdges(updated.Monitor.SnapToEdges, updated.Monitor.SnapThreshold)
 	}
 	if prev.Monitor.Opacity != updated.Monitor.Opacity {
 		s.wc.SetOpacity(updated.Monitor.Opacity)
@@ -183,8 +203,12 @@ func (s *MonitorService) ResetDefaults() config.AppConfig {
 	updated, _ := s.cfgStore.ResetDefaults()
 	s.wc.SetLocked(updated.Monitor.Locked)
 	s.wc.SetAlwaysOnTop(updated.Monitor.AlwaysOnTop)
+	s.wc.SetClickThrough(updated.Monitor.ClickThrough)
 	s.wc.SetOpacity(updated.Monitor.Opacity)
 	s.wc.ResetMonitorPosition()
+	if s.updateMgr != nil {
+		s.updateMgr.ApplyConfig(updated.Updates)
+	}
 	s.collector.RefreshDerived()
 	s.wc.notifySync(updated)
 	return updated
@@ -204,6 +228,10 @@ func (s *MonitorService) OpenDashboard() {
 
 func (s *MonitorService) OpenSettings() {
 	s.wc.OpenSettings()
+}
+
+func (s *MonitorService) OpenSettingsTab(tab string) {
+	s.wc.OpenSettingsTab(tab)
 }
 
 func (s *MonitorService) CloseCurrentWindow(ctx context.Context) {

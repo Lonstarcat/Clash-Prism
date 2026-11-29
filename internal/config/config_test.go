@@ -34,6 +34,15 @@ func TestDefaultConfigValues(t *testing.T) {
 	if cfg.Monitor.Fields.ShowRemainingQuota {
 		t.Fatalf("expected default showRemainingQuota=false")
 	}
+	if !cfg.Monitor.SnapToEdges || cfg.Monitor.SnapThreshold != DefaultSnapThreshold {
+		t.Fatalf("expected default snapToEdges=true threshold=%d, got %v/%d", DefaultSnapThreshold, cfg.Monitor.SnapToEdges, cfg.Monitor.SnapThreshold)
+	}
+	if cfg.Monitor.ClickThrough {
+		t.Fatalf("expected default clickThrough=false")
+	}
+	if !cfg.Updates.AutoCheck || cfg.Updates.AutoDownload || cfg.Updates.IncludePrereleases {
+		t.Fatalf("unexpected default update config: %+v", cfg.Updates)
+	}
 }
 
 func TestIsolatedDataDirectory(t *testing.T) {
@@ -79,6 +88,30 @@ func TestBackwardCompatAndSanitize(t *testing.T) {
 	}
 	if !cfg.Monitor.AlwaysOnTop {
 		t.Fatalf("missing alwaysOnTop should inherit safe default true")
+	}
+	if !cfg.Monitor.SnapToEdges || cfg.Monitor.SnapThreshold != DefaultSnapThreshold {
+		t.Fatalf("missing snap config should inherit safe defaults, got %v/%d", cfg.Monitor.SnapToEdges, cfg.Monitor.SnapThreshold)
+	}
+	if cfg.Monitor.ClickThrough {
+		t.Fatalf("missing clickThrough should inherit safe default false")
+	}
+	if !cfg.Updates.AutoCheck {
+		t.Fatalf("missing updates.autoCheck should inherit safe default true")
+	}
+}
+
+func TestSanitizeSnapThreshold(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Monitor.SnapThreshold = 999
+	cfg.Sanitize()
+	if cfg.Monitor.SnapThreshold != 48 {
+		t.Fatalf("expected clamped snapThreshold 48, got %d", cfg.Monitor.SnapThreshold)
+	}
+
+	cfg.Monitor.SnapThreshold = 2
+	cfg.Sanitize()
+	if cfg.Monitor.SnapThreshold != 8 {
+		t.Fatalf("expected clamped snapThreshold 8, got %d", cfg.Monitor.SnapThreshold)
 	}
 }
 

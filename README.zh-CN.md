@@ -4,7 +4,7 @@
 
 # Clash Prism（Clash 棱镜监控器）
 
-**轻量级、现代化、跨平台的 Clash / Mihomo 桌面悬浮监控与流量分析工具。**
+**轻量级、现代化、跨平台的 Clash / Mihomo 桌面悬浮监控与流量分析工具 —— 视觉与主题风格参考 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)，诚挚感谢原作者 [@RMvdesi](https://github.com/RMvdesi)。**
 
 [English](README.md) · 简体中文 · [悬浮监控器使用说明](docs/MINI_MONITOR.md)
 
@@ -14,14 +14,14 @@
 
 **Clash Prism** 是基于 **Go + MyGo + Preact + TypeScript + Vite** 独立净室开发的跨平台桌面监控工具。所有窗口共享同一个后端采集器与本地 SQLite 数据库，不重复统计流量，也不额外启动 Mihomo 内核：
 
-1. **桌面悬浮监控器（核心功能）**：无边框、可自由拖动、支持原生始终置顶，提供 **极简横条（Minimal Bar）**、**紧凑监控（Compact Monitor）**、**完整监控（Full Monitor）** 三种实时切换模式，内置四套 Obsidian Prism 风格光学主题与六种强调色。
+1. **桌面悬浮监控器（核心功能）**：无边框、可自由拖动、支持原生始终置顶、**屏幕边缘磁吸吸附**与**鼠标穿透模式**，提供 **极简横条（Minimal Bar）**、**紧凑监控（Compact Monitor）**、**完整监控（Full Monitor）** 三种实时切换模式，内置四套参考 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) 风格的光学主题与六种强调色。
 2. **完整流量分析 Dashboard**：流量概览、应用程序流量统计、域名统计、代理节点统计、订阅套餐与本地统计对照、实时连接、可搜索访问记录及 CSV 导出。
 
-## 项目关系与归属声明
+## 项目关系、致谢与归属声明
 
 - **独立净室实现**：本仓库全部源码采用 [MIT 许可证](LICENSE) 独立编写，未复制任何无开源许可仓库的源码。
+- **视觉风格参考与特别致谢**：本项目的界面视觉语言、四套光学主题配色（Obsidian / Warm / Crystal / Alabaster）及克制的黑曜石微光质感深度参考了 **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)** 风格，由衷感谢原作者 **[@RMvdesi](https://github.com/RMvdesi)** 带来的优秀设计灵感！Clash Prism 全部样式均基于独立语义 Design Tokens 从零实现。
 - **功能灵感与生态适配**：功能设计参考 [clash-traffic](https://github.com/lufficc/clash-traffic)，主要适配 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) 与 [Mihomo](https://github.com/MetaCubeX/mihomo) 代理内核。
-- **视觉设计参考**：四套主题配色与克制的黑曜石光学语言参考 [Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)，通过独立语义 Design Tokens 从零实现。
 - 本项目为独立社区作品，与 Clash Verge Rev、Mihomo、clash-traffic 及 Obsidian Prism 无官方隶属关系。
 
 ## 核心功能
@@ -52,14 +52,15 @@
 | 开启 | 开启 | 锁定位置不可拖动，原生始终置顶，所有按钮保持可点击 |
 
 ### 使用说明
-- **拖动窗口**：在悬浮窗非按钮区域直接拖动；点击「固定」按钮可锁定当前位置，再次点击即可解锁。
+- **拖动窗口与边缘磁吸吸附**：在悬浮窗非按钮区域直接拖动；默认开启**屏幕边缘磁吸吸附**（触发距离可在 `8–48 px` 调节，默认 `18 px`），拖动松手后靠近工作区边缘自动贴边对齐，不阻挡跨显示器拖动；点击「固定」按钮可锁定当前位置，再次点击解锁。
+- **鼠标穿透模式**：基于 MyGo 原生 `SetIgnoreMouseEvents` 实现，开启后点击直接穿透到下方窗口；可随时通过**系统托盘/菜单栏 → 穿透模式**、**设置 → 窗口行为**或全局快捷键 **`⌘⌥P`（macOS）/ `Ctrl+Alt+P`（Windows）** 一键切换退出。
 - **选择策略组 / 订阅**：点击设置图标进入「数据源与监控」，可保持「自动识别」或手动指定策略组与订阅。
-- **恢复窗口位置**：在系统托盘/菜单栏点击「Reset Monitor Position」或在「设置 → 窗口行为 → 恢复默认位置」一键重置至主屏幕右上角安全工作区。
+- **恢复窗口位置**：在系统托盘/菜单栏点击「恢复默认位置」或在「设置 → 窗口行为 → 恢复默认位置」一键重置至主屏幕右上角安全工作区。
 - **连接 Mihomo / Clash Verge Rev**：默认自动只读发现 Clash Verge Rev 配置（`verge.yaml`、`clash-verge.yaml`、`profiles.yaml`、macOS Unix Socket `/tmp/verge/verge-mihomo.sock`、Windows Named Pipe 或 `127.0.0.1:9097`）；亦可在设置中切换为手动指定控制器地址与 Secret。本工具严格只读，不修改代理配置，也不在日志中输出订阅 URL 或 Secret。
 
-## 数据隔离与自动更新说明
+## 数据隔离与独立签名自动更新
 - 配置、统计数据库（`traffic.db`）和日志均存放在独立目录：macOS `~/Library/Application Support/Clash Prism`，Windows `%APPDATA%\Clash Prism`，绝不覆盖或锁定 Clash Traffic 数据。
-- v0.1.0 暂未配置独立 Release 仓库，因此**自动更新功能已显式禁用**，避免接收错误更新包。
+- **独立签名自动更新渠道**：已接入 `Lonstarcat/Clash-Prism` 并启用 **Ed25519 强签名校验**（公钥内置于 `mygo.config.ts`，私钥不入库），通过 GitHub Releases 分发，可在「设置 → 关于」控制自动检查、自动下载与测试版开关；CI 发布模板见 [docs/release.workflow.yml](docs/release.workflow.yml)。
 
 ## 本地开发与构建
 
@@ -88,7 +89,7 @@ bun run build
 ## 当前已知限制
 - macOS 独占全屏应用空间受系统策略限制，悬浮窗覆盖能力取决于系统窗口层级规则。
 - Windows 平台已完成 Go 交叉编译检查（x64 / ARM64），但尚未在真实 Windows 桌面主机运行实测（标记为 *Pending Platform Verification*）。
-- v0.1.0 定位为只读监控工具，节点切换、系统代理/TUN 快捷开关和独立自动更新规划在后续版本实现。
+- v0.1.0 定位为只读监控工具，节点切换与系统代理/TUN 快捷开关规划在后续版本实现。
 
 ## 许可证
 本项目基于 [MIT 许可证](LICENSE) 发布。
