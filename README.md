@@ -60,7 +60,7 @@ Lock and Always on Top are **completely independent** controls always visible in
 
 ## Data Isolation & Signed Auto Updates
 - Config, SQLite database (`traffic.db`), and logs are stored in Clash Prism's own isolated directory (`~/Library/Application Support/Clash Prism` on macOS, `%APPDATA%\Clash Prism` on Windows) and never touch Clash Traffic data.
-- **Independent Signed Auto Updates**: Configured for `Lonstarcat/Clash-Prism` with **Ed25519 signature verification** (`updates.publicKey` in `mygo.config.ts`) via GitHub Releases, with toggles for automatic checks, automatic downloads, and prereleases in **Settings → About**. See [docs/release.workflow.yml](docs/release.workflow.yml) for CI release automation.
+- **Independent Signed Auto Updates**: Configured for `Lonstarcat/Clash-Prism` with **Ed25519 signature verification** (`updates.publicKey` in `mygo.config.ts`) via GitHub Releases, with toggles for automatic checks, automatic downloads, and prereleases in **Settings → About**. See [.github/workflows/release.yml](.github/workflows/release.yml) for CI release automation.
 
 ## Supported Platforms
 - **macOS**: macOS 13.0+ (Apple Silicon built & tested; Universal / Intel packaging supported via MyGo)

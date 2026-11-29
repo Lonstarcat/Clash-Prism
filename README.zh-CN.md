@@ -60,7 +60,7 @@
 
 ## 数据隔离与独立签名自动更新
 - 配置、统计数据库（`traffic.db`）和日志均存放在独立目录：macOS `~/Library/Application Support/Clash Prism`，Windows `%APPDATA%\Clash Prism`，绝不覆盖或锁定 Clash Traffic 数据。
-- **独立签名自动更新渠道**：已接入 `Lonstarcat/Clash-Prism` 并启用 **Ed25519 强签名校验**（公钥内置于 `mygo.config.ts`，私钥不入库），通过 GitHub Releases 分发，可在「设置 → 关于」控制自动检查、自动下载与测试版开关；CI 发布模板见 [docs/release.workflow.yml](docs/release.workflow.yml)。
+- **独立签名自动更新渠道**：已接入 `Lonstarcat/Clash-Prism` 并启用 **Ed25519 强签名校验**（公钥内置于 `mygo.config.ts`，私钥不入库），通过 GitHub Releases 分发，可在「设置 → 关于」控制自动检查、自动下载与测试版开关；CI 发布工作流见 [.github/workflows/release.yml](.github/workflows/release.yml)。
 
 ## 本地开发与构建
 

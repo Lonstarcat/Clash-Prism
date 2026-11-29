@@ -1,0 +1,265 @@
+name: Build & Draft Release (macOS + Windows Portable)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (leave empty to use v<version> from mygo.config.ts)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Resolve Release Tag & Guard Duplicate Runs
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      skip: ${{ steps.meta.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ] && [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${{ github.ref_name }}"
+          fi
+          if [ -z "$TAG" ]; then
+            VER=$(grep -E 'version:\s*"' mygo.config.ts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+            TAG="v${VER}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+          # Publishing an already-built Draft Release pushes its tag; skip rebuilding it.
+          SKIP="false"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            IS_DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo "")
+            if [ "$IS_DRAFT" = "false" ]; then
+              SKIP="true"
+              echo "Release ${TAG} is already published; skipping duplicate tag-push build."
+            fi
+          fi
+          echo "skip=${SKIP}" >> "$GITHUB_OUTPUT"
+
+  build-macos:
+    name: Build macOS (Universal DMG + Signed Update)
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: go test -count=1 ./...
+      - run: bun run test:web && bun run typecheck
+      - name: Build macOS Universal DMG & Signed Update Archive
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: bunx mygo build -platform darwin/universal
+      - name: Stage macOS release assets
+        run: |
+          mkdir -p release-assets/macos
+          for f in build/darwin-universal/*.dmg build/darwin-universal/*.tar.gz build/darwin-universal/*.delta build/darwin-universal/update-*.json; do
+            [ -f "$f" ] && cp "$f" release-assets/macos/
+          done
+          ls -lh release-assets/macos/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: release-assets/macos/
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows Portable (x64 & ARM64 + Signed Updates)
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: go test -count=1 ./...
+      - run: bun run test:web && bun run typecheck
+      - name: Build Windows x64 & ARM64 Portable Binaries & Signed Updates
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: bunx mygo build -platform windows/amd64,windows/arm64 -skip-installer
+      - name: Package Windows Portable ZIPs & Stage Signed Update Assets
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $outDir = "release-assets/windows"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          foreach ($arch in @("amd64", "arm64")) {
+            $srcDir = "build/windows-$arch"
+            if (-not (Test-Path $srcDir)) { continue }
+
+            # Create clean Portable ZIP (Clash Prism/Clash Prism.exe + icon resources, no setup installer)
+            $stageRoot = "build/portable-stage-$arch"
+            $appDir = Join-Path $stageRoot "Clash Prism"
+            Remove-Item -Recurse -Force $stageRoot -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force -Path $appDir | Out-Null
+
+            Get-ChildItem -Path $srcDir -File | Where-Object {
+              $_.Name -eq "Clash Prism.exe" -or $_.Extension -eq ".png"
+            } | Copy-Item -Destination $appDir -Force
+
+            $zipPath = Join-Path $outDir "clash-prism-$($env:VERSION)-windows-$arch-portable.zip"
+            Compress-Archive -Path $appDir -DestinationPath $zipPath -CompressionLevel Optimal -Force
+            Remove-Item -Recurse -Force $stageRoot -ErrorAction SilentlyContinue
+
+            # Stage Ed25519-signed auto-update archives & manifests
+            Get-ChildItem -Path $srcDir -File | Where-Object {
+              $_.Name -like "*.tar.gz" -or
+              $_.Name -like "*.delta" -or
+              $_.Name -like "update-*.json"
+            } | Copy-Item -Destination $outDir -Force
+          }
+
+          Get-ChildItem $outDir | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release-assets/windows/
+          if-no-files-found: error
+
+  draft-release:
+    name: Create / Update Draft GitHub Release
+    needs: [prepare, build-macos, build-windows]
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-macos
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: release-assets
+      - name: Generate unified SHA256SUMS & bilingual Draft Release notes
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          rm -f release-assets/SHA256SUMS
+          (cd release-assets && sha256sum * | sort -k2 > SHA256SUMS)
+          cat release-assets/SHA256SUMS
+
+          awk -v ver="$VERSION" '
+            $0 ~ "^## " ver "($| )" { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > changelog-section.md
+
+          cat > release-notes.md <<EOF
+          # Clash Prism ${TAG}
+
+          **Clash Prism（Clash 棱镜监控器）** 跨平台桌面悬浮监控与流量分析工具，基于 **Go + MyGo + Preact + TypeScript** 独立净室开发，专为 **Clash Verge Rev / Mihomo** 打造。
+
+          > 视觉语言与四套光学主题风格深度参考了 **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)**，诚挚感谢原作者 **[@RMvdesi](https://github.com/RMvdesi)** 带来的优秀设计灵感。
+
+          ---
+
+          ## ✨ 版本亮点
+
+          ### 悬浮桌面监控器
+          - **三种实时切换模式**：**极简横条（Minimal Bar）**、**紧凑监控（Compact Monitor）**、**完整监控（Full Monitor）**，共用同一原生窗口与后端采集器，切换不中断历史曲线。
+          - **稳态实时流量曲线**：内置纵轴上限角标与滞回平滑量程，新峰值即时扩展、旧峰值退出不突跳，清楚区分网速变化与刻度变化。
+          - **桌面交互增强**：
+            - **固定位置（Lock）** 与 **始终置顶（Pin）** 完全独立控制；
+            - **屏幕边缘磁吸吸附**（支持多显示器工作区与可调吸附距离，不阻挡跨屏拖动）；
+            - **鼠标穿透模式**（基于原生 \`SetIgnoreMouseEvents\`，可通过托盘菜单、设置页或全局快捷键 \`⌘⌥P\` / \`Ctrl+Alt+P\` 一键切换退出）。
+          - **四套光学主题 + 六种强调色**：Obsidian（深空黑曜）、Warm（暖炭玄岩）、Crystal（白昼冷晶）、Alabaster（暖白画册）及跟随系统自动切换。
+
+          ### 完整流量分析 Dashboard
+          - 与悬浮监控共享同一采集器与本地 WAL 模式 SQLite 数据库，支持 **流量概览、应用统计、域名统计、代理节点、订阅用量对照、实时连接、可搜索访问记录与 CSV 导出**。
+          - **只读安全设计**：自动只读发现 Clash Verge Rev 外部控制接口（Unix Socket / Named Pipe / Loopback HTTP），绝不修改代理配置，独立存放数据于 \`Clash Prism\` 专属目录。
+
+          ### 独立 Ed25519 签名自动更新
+          - 接入 \`Lonstarcat/Clash-Prism\` GitHub Releases 独立更新渠道，所有更新包强制通过客户端内置 **Ed25519 公钥** 校验签名，可在 **设置 → 关于** 控制自动检查、自动下载与测试版开关。
+
+          ---
+
+          ## 📦 下载与使用说明
+
+          | 平台 | 文件 | 说明 |
+          | :--- | :--- | :--- |
+          | **macOS** | \`clash-prism-${VERSION}.dmg\` | macOS 13.0+（Universal 通用版，同时支持 Apple Silicon 与 Intel） |
+          | **Windows (x64 Portable)** | \`clash-prism-${VERSION}-windows-amd64-portable.zip\` | Intel / AMD 64 位 Windows 10 / 11 便携版，解压后直接运行 \`Clash Prism.exe\` |
+          | **Windows (ARM64 Portable)** | \`clash-prism-${VERSION}-windows-arm64-portable.zip\` | 高通骁龙 ARM64 Windows 设备 / Mac ARM 虚拟机便携版，解压即用 |
+          | **校验文件** | \`SHA256SUMS\` | 全平台产物 SHA-256 完整性校验清单 |
+
+          > **说明**：\`*.tar.gz\` 与 \`update-*.json\` 为客户端内置 Ed25519 签名自动更新所用资产；普通使用直接下载上方 \`.dmg\` 或 Windows Portable \`.zip\` 即可。
+          >
+          > **首次运行提示**
+          > - **macOS**：本版本采用 Ad-hoc 签名、未经过 Apple Developer 公证；首次打开若提示「无法验证开发者」，请右键点击 \`Clash Prism.app\` 选择 **打开**，或在 **系统设置 → 隐私与安全性** 中点击 **仍要打开**。
+          > - **Windows**：解压后双击 \`Clash Prism.exe\` 即可运行（需系统具备 WebView2，Windows 11 及更新后的 Windows 10 已内置）；若 SmartScreen 提示未知发布者，点击 **更多信息 → 仍要运行**。
+          > - **数据接入前提**：请确保 Clash Verge Rev 已开启 **设置 → Clash 设置 → 外部控制（External Controller）**。
+
+          ---
+
+          ## 📝 Changelog (${VERSION})
+          EOF
+
+          if [ -s changelog-section.md ]; then
+            cat changelog-section.md >> release-notes.md
+          fi
+
+          cat >> release-notes.md <<EOF
+
+          ---
+
+          ## 🙏 致谢与声明
+          - 视觉风格参考 **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)** — 特别感谢 **[@RMvdesi](https://github.com/RMvdesi)**。
+          - 功能灵感参考 [clash-traffic](https://github.com/lufficc/clash-traffic)，适配 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) 与 [Mihomo](https://github.com/MetaCubeX/mihomo)。
+          - 本项目为 MIT 许可证下的独立净室开源作品，与上述项目无官方隶属关系。
+
+          ---
+
+          ## English Summary
+
+          **Clash Prism ${TAG}** — Clean-room, cross-platform floating desktop monitor and traffic analyzer for Clash / Mihomo, built with Go + MyGo + Preact + TypeScript.
+
+          - **macOS**: \`clash-prism-${VERSION}.dmg\` (Universal binary for Apple Silicon & Intel, macOS 13.0+).
+          - **Windows Portable (no installer)**: \`clash-prism-${VERSION}-windows-amd64-portable.zip\` (x64) and \`clash-prism-${VERSION}-windows-arm64-portable.zip\` (ARM64) — unzip and run \`Clash Prism.exe\`.
+          - **Highlights**: 3 floating monitor modes (Minimal Bar, Compact Monitor, Full Monitor), stabilized Y-axis live chart, independent Lock & Always-on-Top controls, magnetic screen edge snapping, native click-through mode (\`⌘⌥P\` / \`Ctrl+Alt+P\`), full Traffic Analytics Dashboard, and Ed25519-signed auto updates.
+          - **Visual Attribution**: 4 optical themes (Obsidian, Warm, Crystal, Alabaster) visually inspired by **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)** — special thanks to **[@RMvdesi](https://github.com/RMvdesi)**.
+          EOF
+
+          # Strip leading indentation from heredoc block cleanly
+          sed -i 's/^          //' release-notes.md
+          ls -lh release-assets/
+      - name: Create or update Draft Release (manual review & publish required)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ needs.prepare.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --draft --title "Clash Prism ${TAG}" --notes-file release-notes.md
+          else
+            gh release create "$TAG" release-assets/* \
+              --draft \
+              --title "Clash Prism ${TAG}" \
+              --notes-file release-notes.md
+          fi
