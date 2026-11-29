@@ -1,0 +1,238 @@
+/* ==========================================================================
+   Clash Prism — Traffic Analytics Dashboard Styles
+   ========================================================================== */
+
+.cp-dash-root {
+  width: 100%;
+  height: 100%;
+  background: var(--cp-bg);
+  color: var(--cp-text-primary);
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  overflow: hidden;
+}
+
+.cp-dash-sidebar {
+  background: var(--cp-shell);
+  border-right: 1px solid var(--cp-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 12px;
+  gap: 12px;
+}
+
+.cp-dash-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 12px;
+}
+
+.cp-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: var(--cp-radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--cp-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color var(--cp-transition), color var(--cp-transition), border-color var(--cp-transition);
+}
+
+.cp-nav-item:hover {
+  background: var(--cp-surface-hover);
+  color: var(--cp-text-primary);
+}
+
+.cp-nav-item.is-active {
+  background: var(--cp-accent-soft);
+  color: var(--cp-accent-primary);
+  border-color: var(--cp-border-active);
+}
+
+.cp-dash-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cp-dash-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--cp-border);
+  background: var(--cp-shell);
+  flex-shrink: 0;
+}
+
+.cp-dash-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cp-seg {
+  display: inline-flex;
+  background: var(--cp-bg-secondary);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-radius-sm);
+  padding: 2px;
+}
+
+.cp-seg-btn {
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--cp-radius-xs);
+  background: transparent;
+  color: var(--cp-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cp-seg-btn.is-active {
+  background: var(--cp-surface-elevated);
+  color: var(--cp-text-primary);
+}
+
+.cp-dash-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cp-kpi-card {
+  background: var(--cp-surface);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-radius-md);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cp-kpi-label {
+  font-size: 11.5px;
+  color: var(--cp-text-muted);
+}
+
+.cp-kpi-val {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.cp-kpi-sub {
+  font-size: 11px;
+  color: var(--cp-text-muted);
+}
+
+.cp-panel {
+  background: var(--cp-surface);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cp-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cp-panel-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cp-text-primary);
+  margin: 0;
+}
+
+.cp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.cp-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cp-text-muted);
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--cp-border);
+  white-space: nowrap;
+}
+
+.cp-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--cp-border-subtle);
+  color: var(--cp-text-secondary);
+  vertical-align: middle;
+}
+
+.cp-table td.is-primary {
+  color: var(--cp-text-primary);
+  font-weight: 500;
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-table td.is-num,
+.cp-table th.is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cp-sub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+
+.cp-bar-chart {
+  width: 100%;
+  height: 150px;
+  display: block;
+}
+
+.cp-empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--cp-text-muted);
+  font-size: 13px;
+}
+
+.cp-dash-foot-status {
+  padding: 10px;
+  border-radius: var(--cp-radius-md);
+  background: var(--cp-surface);
+  border: 1px solid var(--cp-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+}

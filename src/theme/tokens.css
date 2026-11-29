@@ -1,0 +1,317 @@
+/* ==========================================================================
+   Clash Prism — Obsidian Prism Design Tokens & 4-Theme + 6-Accent System
+   Clean-room semantic tokens; zero hardcoded colors in UI components.
+   ========================================================================== */
+
+:root {
+  --cp-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --cp-font-mono: "SF Mono", "JetBrains Mono", "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --cp-radius-xs: 4px;
+  --cp-radius-sm: 6px;
+  --cp-radius-md: 8px;
+  --cp-radius-lg: 12px;
+  --cp-transition: 140ms cubic-bezier(0.2, 0, 0, 1);
+
+  /* Default fallback: Obsidian */
+  --cp-bg: #0E0E11;
+  --cp-shell: #0B0B0E;
+  --cp-bg-secondary: #09090B;
+  --cp-surface: #141418;
+  --cp-surface-elevated: #1C1C22;
+  --cp-surface-hover: #23232B;
+  --cp-border: rgba(218, 228, 255, 0.068);
+  --cp-border-subtle: rgba(218, 228, 255, 0.045);
+  --cp-border-active: rgba(102, 157, 246, 0.38);
+  --cp-specular: rgba(255, 255, 255, 0.055);
+
+  --cp-text-primary: #F2F2F5;
+  --cp-text-secondary: #C4C4CE;
+  --cp-text-muted: #8A8A98;
+
+  --cp-accent-primary: #669DF6;
+  --cp-accent-secondary: #9B72CB;
+  --cp-accent-soft: rgba(102, 157, 246, 0.14);
+  --cp-accent-gradient: linear-gradient(90deg, #4F8DF7 0%, #38BDF8 48%, #9B72CB 100%);
+  --cp-link: #8AB4F8;
+
+  --cp-status-success: #50A37B;
+  --cp-status-warning: #F2B84B;
+  --cp-status-error: #E5534B;
+  --cp-status-offline: #71717A;
+
+  --cp-traffic-down: #669DF6;
+  --cp-traffic-up: #9B72CB;
+  --cp-traffic-down-fill: rgba(102, 157, 246, 0.18);
+  --cp-traffic-up-fill: rgba(155, 114, 203, 0.14);
+
+  --cp-chart-grid: rgba(218, 228, 255, 0.07);
+  --cp-progress-track: rgba(218, 228, 255, 0.085);
+  --cp-progress-fill: linear-gradient(90deg, #4F8DF7 0%, #38BDF8 48%, #9B72CB 100%);
+  --cp-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+
+  --cp-ctrl-fg: #AEAEBC;
+  --cp-ctrl-hover-bg: rgba(255, 255, 255, 0.08);
+  --cp-ctrl-active-fg: var(--cp-accent-primary);
+  --cp-ctrl-active-bg: var(--cp-accent-soft);
+  --cp-ctrl-active-border: var(--cp-border-active);
+}
+
+/* ---------- Theme 1: Obsidian (深空黑曜) ---------- */
+[data-theme="obsidian"] {
+  color-scheme: dark;
+  --cp-bg: #0E0E11;
+  --cp-shell: #0B0B0E;
+  --cp-bg-secondary: #09090B;
+  --cp-surface: #141418;
+  --cp-surface-elevated: #1C1C22;
+  --cp-surface-hover: #24242D;
+  --cp-border: rgba(218, 228, 255, 0.068);
+  --cp-border-subtle: rgba(218, 228, 255, 0.045);
+  --cp-border-active: rgba(102, 157, 246, 0.4);
+  --cp-specular: rgba(255, 255, 255, 0.055);
+  --cp-text-primary: #F2F2F5;
+  --cp-text-secondary: #C4C4CE;
+  --cp-text-muted: #8A8A98;
+  --cp-accent-primary: #669DF6;
+  --cp-accent-secondary: #9B72CB;
+  --cp-accent-soft: rgba(102, 157, 246, 0.14);
+  --cp-accent-gradient: linear-gradient(90deg, #4F8DF7 0%, #38BDF8 48%, #9B72CB 100%);
+  --cp-link: #8AB4F8;
+  --cp-status-success: #50A37B;
+  --cp-status-warning: #F2B84B;
+  --cp-status-error: #E5534B;
+  --cp-status-offline: #71717A;
+  --cp-traffic-down: #669DF6;
+  --cp-traffic-up: #9B72CB;
+  --cp-traffic-down-fill: rgba(102, 157, 246, 0.18);
+  --cp-traffic-up-fill: rgba(155, 114, 203, 0.14);
+  --cp-chart-grid: rgba(218, 228, 255, 0.07);
+  --cp-progress-track: rgba(218, 228, 255, 0.09);
+  --cp-progress-fill: linear-gradient(90deg, #4F8DF7 0%, #38BDF8 48%, #9B72CB 100%);
+  --cp-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --cp-ctrl-fg: #AEAEBC;
+  --cp-ctrl-hover-bg: rgba(255, 255, 255, 0.08);
+}
+
+/* ---------- Theme 2: Warm (暖炭玄岩) ---------- */
+[data-theme="warm"] {
+  color-scheme: dark;
+  --cp-bg: #141413;
+  --cp-shell: #111110;
+  --cp-bg-secondary: #10100F;
+  --cp-surface: #1B1A18;
+  --cp-surface-elevated: #22201D;
+  --cp-surface-hover: #2B2824;
+  --cp-border: rgba(242, 232, 215, 0.085);
+  --cp-border-subtle: rgba(242, 232, 215, 0.05);
+  --cp-border-active: rgba(217, 119, 87, 0.44);
+  --cp-specular: rgba(255, 244, 230, 0.055);
+  --cp-text-primary: #F2EFE9;
+  --cp-text-secondary: #CEC8BC;
+  --cp-text-muted: #A39E93;
+  --cp-accent-primary: #D97757;
+  --cp-accent-secondary: #B987E0;
+  --cp-accent-soft: rgba(217, 119, 87, 0.16);
+  --cp-accent-gradient: linear-gradient(90deg, #D97757 0%, #F0B45A 52%, #B987E0 100%);
+  --cp-link: #E39276;
+  --cp-status-success: #56A87E;
+  --cp-status-warning: #E5A93B;
+  --cp-status-error: #E5534B;
+  --cp-status-offline: #827D74;
+  --cp-traffic-down: #D97757;
+  --cp-traffic-up: #B987E0;
+  --cp-traffic-down-fill: rgba(217, 119, 87, 0.18);
+  --cp-traffic-up-fill: rgba(185, 135, 224, 0.14);
+  --cp-chart-grid: rgba(242, 232, 215, 0.075);
+  --cp-progress-track: rgba(242, 232, 215, 0.09);
+  --cp-progress-fill: linear-gradient(90deg, #D97757 0%, #EBB154 50%, #B987E0 100%);
+  --cp-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --cp-ctrl-fg: #BDB6AA;
+  --cp-ctrl-hover-bg: rgba(255, 244, 230, 0.08);
+}
+
+/* ---------- Theme 3: Crystal (白昼冷晶) ---------- */
+[data-theme="crystal"] {
+  color-scheme: light;
+  --cp-bg: #F4F7FB;
+  --cp-shell: #EDF2F8;
+  --cp-bg-secondary: #E8EEF6;
+  --cp-surface: #FFFFFF;
+  --cp-surface-elevated: #E9EFF8;
+  --cp-surface-hover: #E0E9F5;
+  --cp-border: rgba(15, 23, 42, 0.095);
+  --cp-border-subtle: rgba(15, 23, 42, 0.06);
+  --cp-border-active: rgba(37, 99, 235, 0.36);
+  --cp-specular: rgba(255, 255, 255, 0.85);
+  --cp-text-primary: #0F172A;
+  --cp-text-secondary: #334155;
+  --cp-text-muted: #4B5B73;
+  --cp-accent-primary: #2563EB;
+  --cp-accent-secondary: #7C3AED;
+  --cp-accent-soft: rgba(37, 99, 235, 0.11);
+  --cp-accent-gradient: linear-gradient(90deg, #2563EB 0%, #0EA5E9 48%, #7C3AED 100%);
+  --cp-link: #1D4ED8;
+  --cp-status-success: #059669;
+  --cp-status-warning: #D97706;
+  --cp-status-error: #DC2626;
+  --cp-status-offline: #94A3B8;
+  --cp-traffic-down: #2563EB;
+  --cp-traffic-up: #7C3AED;
+  --cp-traffic-down-fill: rgba(37, 99, 235, 0.14);
+  --cp-traffic-up-fill: rgba(124, 58, 237, 0.11);
+  --cp-chart-grid: rgba(15, 23, 42, 0.07);
+  --cp-progress-track: rgba(15, 23, 42, 0.09);
+  --cp-progress-fill: linear-gradient(90deg, #2563EB 0%, #0EA5E9 48%, #7C3AED 100%);
+  --cp-shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
+  --cp-ctrl-fg: #475569;
+  --cp-ctrl-hover-bg: rgba(15, 23, 42, 0.07);
+}
+
+/* ---------- Theme 4: Alabaster (暖白画册) ---------- */
+[data-theme="alabaster"] {
+  color-scheme: light;
+  --cp-bg: #F6F4EE;
+  --cp-shell: #EFECE3;
+  --cp-bg-secondary: #EBE6DC;
+  --cp-surface: #FFFFFF;
+  --cp-surface-elevated: #F1ECE2;
+  --cp-surface-hover: #E7DFD2;
+  --cp-border: rgba(60, 48, 36, 0.105);
+  --cp-border-subtle: rgba(60, 48, 36, 0.065);
+  --cp-border-active: rgba(217, 119, 87, 0.42);
+  --cp-specular: rgba(255, 255, 255, 0.85);
+  --cp-text-primary: #241F1A;
+  --cp-text-secondary: #51483E;
+  --cp-text-muted: #7C7265;
+  --cp-accent-primary: #D97757;
+  --cp-accent-secondary: #7E57C2;
+  --cp-accent-soft: rgba(217, 119, 87, 0.13);
+  --cp-accent-gradient: linear-gradient(90deg, #D97757 0%, #E5A93B 50%, #7E57C2 100%);
+  --cp-link: #C05A3B;
+  --cp-status-success: #2A875F;
+  --cp-status-warning: #C9821E;
+  --cp-status-error: #C84038;
+  --cp-status-offline: #9C9488;
+  --cp-traffic-down: #C86443;
+  --cp-traffic-up: #7E57C2;
+  --cp-traffic-down-fill: rgba(200, 100, 67, 0.15);
+  --cp-traffic-up-fill: rgba(126, 87, 194, 0.12);
+  --cp-chart-grid: rgba(60, 48, 36, 0.08);
+  --cp-progress-track: rgba(60, 48, 36, 0.095);
+  --cp-progress-fill: linear-gradient(90deg, #D97757 0%, #E5A93B 50%, #7E57C2 100%);
+  --cp-shadow: 0 8px 24px rgba(42, 34, 24, 0.09);
+  --cp-ctrl-fg: #665C50;
+  --cp-ctrl-hover-bg: rgba(60, 48, 36, 0.08);
+}
+
+/* ---------- 6 Accent Overrides (preserve distinct download/upload contrast) ---------- */
+[data-accent="cobalt"] {
+  --cp-accent-primary: #4285F4;
+  --cp-accent-soft: rgba(66, 133, 244, 0.15);
+  --cp-border-active: rgba(66, 133, 244, 0.42);
+  --cp-traffic-down: #4285F4;
+  --cp-traffic-up: #9B72CB;
+  --cp-progress-fill: linear-gradient(90deg, #3B82F6 0%, #38BDF8 55%, #818CF8 100%);
+}
+
+[data-accent="iris"] {
+  --cp-accent-primary: #9B72CB;
+  --cp-accent-soft: rgba(155, 114, 203, 0.16);
+  --cp-border-active: rgba(155, 114, 203, 0.44);
+  --cp-traffic-down: #669DF6;
+  --cp-traffic-up: #A87CE0;
+  --cp-progress-fill: linear-gradient(90deg, #6366F1 0%, #9B72CB 52%, #C084FC 100%);
+}
+
+[data-accent="amber"] {
+  --cp-accent-primary: #F0B429;
+  --cp-accent-soft: rgba(251, 188, 4, 0.15);
+  --cp-border-active: rgba(251, 188, 4, 0.42);
+  --cp-traffic-down: #E5A93B;
+  --cp-traffic-up: #669DF6;
+  --cp-progress-fill: linear-gradient(90deg, #E59835 0%, #FBBC04 52%, #7CC4FA 100%);
+}
+[data-theme="crystal"][data-accent="amber"],
+[data-theme="alabaster"][data-accent="amber"] {
+  --cp-accent-primary: #D98A06;
+  --cp-traffic-down: #C97D06;
+  --cp-traffic-up: #3B82F6;
+}
+
+[data-accent="mono"] {
+  --cp-accent-primary: #C8CDD8;
+  --cp-accent-soft: rgba(200, 205, 216, 0.14);
+  --cp-border-active: rgba(200, 205, 216, 0.35);
+  --cp-traffic-down: #D4D9E3;
+  --cp-traffic-up: #8F99AD;
+  --cp-progress-fill: linear-gradient(90deg, #94A3B8 0%, #CBD5E1 52%, #E2E8F0 100%);
+}
+[data-theme="crystal"][data-accent="mono"],
+[data-theme="alabaster"][data-accent="mono"] {
+  --cp-accent-primary: #3F4756;
+  --cp-accent-soft: rgba(63, 71, 86, 0.10);
+  --cp-border-active: rgba(63, 71, 86, 0.30);
+  --cp-traffic-down: #27303F;
+  --cp-traffic-up: #727D91;
+  --cp-progress-fill: linear-gradient(90deg, #334155 0%, #64748B 55%, #94A3B8 100%);
+}
+
+[data-accent="prism"] {
+  --cp-accent-primary: #669DF6;
+  --cp-accent-secondary: #9B72CB;
+  --cp-accent-soft: rgba(102, 157, 246, 0.15);
+  --cp-border-active: rgba(112, 165, 250, 0.46);
+  --cp-accent-gradient: linear-gradient(90deg, #4285F4 0%, #38BDF8 38%, #9B72CB 74%, #E8799B 100%);
+  --cp-progress-fill: linear-gradient(90deg, #4285F4 0%, #38BDF8 36%, #9B72CB 72%, #E8799B 100%);
+}
+
+/* ---------- Global Reset & Typography ---------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--cp-font-sans);
+  color: var(--cp-text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  overflow: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+button, select, input {
+  font-family: inherit;
+  color: inherit;
+}
+
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 1.5px solid var(--cp-accent-primary);
+  outline-offset: 1px;
+}
+
+/* Native MyGo drag regions */
+.cp-drag-region {
+  --app-region: drag;
+  -webkit-app-region: drag;
+}
+.cp-no-drag {
+  --app-region: no-drag;
+  -webkit-app-region: no-drag;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

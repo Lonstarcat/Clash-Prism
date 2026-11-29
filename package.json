@@ -1,0 +1,26 @@
+{
+  "name": "clash-prism",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Clash Prism — Cross-platform desktop floating monitor and traffic analyzer for Clash / Mihomo",
+  "scripts": {
+    "dev": "mygo dev",
+    "build": "mygo build -skip-installer",
+    "generate": "mygo generate",
+    "dev:web": "vite",
+    "build:web": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test:web": "bun test tests/"
+  },
+  "dependencies": {
+    "mygo-runtime": "^0.10.0",
+    "preact": "^10.26.0"
+  },
+  "devDependencies": {
+    "mygo-cli": "^0.10.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.3.0"
+  }
+}

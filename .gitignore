@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+*.db
+*.db-shm
+*.db-wal
+*.log
+.DS_Store
+resources/icon-raw.png
+clash-prism
+*.exe
+*.dmg
+*.app
